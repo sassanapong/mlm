@@ -54,5 +54,7 @@ return [
     'LoadingProductsFailed' => 'โหลดสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
     'SuccessTitle' => 'สำเร็จ',
     'AddCartSuccess' => 'เพิ่มสินค้าลงตะกร้าสำเร็จ',
+    'WarningTitle' => 'แจ้งเตือน',
+    'AddCartFailed' => 'ไม่สามารถเพิ่มสินค้าลงตะกร้าได้',
 
 ];

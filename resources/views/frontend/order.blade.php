@@ -558,6 +558,8 @@
         loadingProductsFailed: @json(__('text.LoadingProductsFailed')),
         successTitle: @json(__('text.SuccessTitle')),
         addCartSuccess: @json(__('text.AddCartSuccess')),
+        warningTitle: @json(__('text.WarningTitle')),
+        addCartFailed: @json(__('text.AddCartFailed')),
     };
 
     function getActiveProductPane() {
@@ -759,6 +761,15 @@
         })
         .done(function(data) {
             $('#ProductDetail').modal('hide');
+            if (!data || data['status'] !== 'success') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: orderText.warningTitle,
+                    text: (data && data['ms']) ? data['ms'] : orderText.addCartFailed,
+                    type: 'warning'
+                });
+                return;
+            }
             $('#count_cart').html(data['qty']);
             Swal.fire({
                 icon: 'success',

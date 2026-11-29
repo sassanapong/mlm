@@ -53,5 +53,7 @@ return [
     'LoadingProductsFailed'=>'Could not load products. Please try again.',
     'SuccessTitle'=>'Success',
     'AddCartSuccess'=>'Product added to cart successfully',
+    'WarningTitle'=>'Warning',
+    'AddCartFailed'=>'Unable to add product to cart',
 
 ];
