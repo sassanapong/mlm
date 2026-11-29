@@ -109,7 +109,7 @@ class CategoryAccessService
             ->join('products as p', 'p.id', '=', 'l.product_id_fk')
             ->where('o.customers_user_name', $userName)
             ->where('p.category_id', $categoryId)
-            ->where('o.order_status_id_fk', '!=', 8)
+            ->whereIn('o.order_status_id_fk', [4, 5, 6, 7])
             ->whereNull('o.deleted_at')
             ->whereNull('l.deleted_at')
             ->sum('l.amt');
