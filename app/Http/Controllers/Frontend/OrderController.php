@@ -400,6 +400,26 @@ class OrderController extends Controller
                 return ['status' => 'fail', 'ms' => $category_error];
             }
 
+            // โปรสินค้า $ : ซื้อได้ท่านละ 1 ชิ้น และ 1 ครั้งเท่านั้น (เช็คซ้ำตอนยืนยันซื้อที่ ConfirmCartController)
+            if (strpos((string) $product->product_name, '$') === 0) {
+                if ($items[$product->products_id] > 1) {
+                    return ['status' => 'fail', 'ms' => 'ไม่สามารถซื้อโปรโมชั่นนี้เกิน 1 ชิ้นได้'];
+                }
+
+                $bought_pro = DB::table('db_order_products_list as l')
+                    ->join('db_orders as o', 'o.code_order', '=', 'l.code_order')
+                    ->where('l.product_name', 'like', '$%')
+                    ->where('l.customers_username', Auth::guard('c_user')->user()->user_name)
+                    ->whereIn('o.order_status_id_fk', [4, 5, 6, 7])
+                    ->whereNull('o.deleted_at')
+                    ->whereNull('l.deleted_at')
+                    ->count();
+
+                if ($bought_pro > 0) {
+                    return ['status' => 'fail', 'ms' => 'สามารถซื้อโปรโมชั่นนี้ได้ 1 ครั้งเท่านั้น'];
+                }
+            }
+
             Cart::session(1)->add(array(
                 'id' => $product->products_id, // inique row ID
                 'name' => $product->product_name,
