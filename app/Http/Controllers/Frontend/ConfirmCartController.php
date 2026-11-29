@@ -384,9 +384,14 @@ class ConfirmCartController extends Controller
                         }
 
 
-                        $db_order_products_list = DB::table('db_order_products_list')
-                            ->where('product_name', 'like', '$%') // ขึ้นต้นด้วย #
-                            ->where('customers_username', Auth::guard('c_user')->user()->user_name)
+                        // นับเฉพาะออเดอร์ที่จ่ายแล้ว (สถานะ 4-7) ไม่นับรายการไม่สำเร็จ/ยกเลิก/ค้างจ่าย
+                        $db_order_products_list = DB::table('db_order_products_list as l')
+                            ->join('db_orders as o', 'o.code_order', '=', 'l.code_order')
+                            ->where('l.product_name', 'like', '$%') // ขึ้นต้นด้วย $
+                            ->where('l.customers_username', Auth::guard('c_user')->user()->user_name)
+                            ->whereIn('o.order_status_id_fk', [4, 5, 6, 7])
+                            ->whereNull('o.deleted_at')
+                            ->whereNull('l.deleted_at')
                             ->count();
 
                         if ($db_order_products_list > 0) {
