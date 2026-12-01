@@ -357,19 +357,11 @@ class BonusController extends Controller
 
 
             ->addColumn('percen', function ($row) {
-                $percen = '-';
-                if ($row->g == 1) {
-                    $percen = '15%';
-                } elseif ($row->g == 2) {
-                    $percen = '10%';
-                } elseif ($row->g == 3) {
-                    $percen = '5%';
-                } elseif ($row->g == 4) {
-                    $percen = '3%';
-                } elseif ($row->g == 5) {
-                    $percen = '2%';
+                // อ่านจากค่าที่บันทึกไว้ตอนคำนวณ เพื่อให้รายการเก่าแสดง % ตามที่จ่ายจริง
+                if (isset($row->percen) && $row->percen !== '') {
+                    return number_format($row->percen, 0) . '%';
                 }
-                return $percen;
+                return '-';
             })
 
             ->addColumn('qualification_id', function ($row) {
