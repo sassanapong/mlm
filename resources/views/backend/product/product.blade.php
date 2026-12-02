@@ -51,6 +51,8 @@
             background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; margin-bottom: 6px; }
         .stock-row .s-info { grid-column: 1 / -1; font-size: 11px; color: #64748b; margin-top: -2px; }
         .stock-row .select2-container { width: 100% !important; }
+        .stock-row > div:first-child { position: relative; } /* จุดอ้างอิงของ dropdown */
+        .stock-row .select2-dropdown { z-index: 60; }
         .stock-row .select2-container .select2-selection--single { height: 31px; border-color: #e2e8f0; }
         .stock-row .select2-container .select2-selection__rendered { line-height: 29px; font-size: 13px; }
         .stock-row .select2-container .select2-selection__arrow { height: 29px; }
@@ -575,7 +577,8 @@
             stockFillOptions($sel, d.materials_id);
             stockBox(prefix).find('.stock-rows').append($row);
             if ($.fn.select2) {
-                $sel.select2({ dropdownParent: $row.closest('.modal'), width: '100%', placeholder: '— เลือกวัตถุดิบ / SKU —' });
+                // ผูก dropdown กับช่องของแถวนี้ (ไม่ใช่ .modal) — modal เลื่อนได้ ทำให้ select2 คำนวณตำแหน่งเพี้ยนไปอยู่ด้านบน
+                $sel.select2({ dropdownParent: $sel.parent(), width: '100%', placeholder: '— เลือกวัตถุดิบ / SKU —' });
             }
             stockShowMaterial($row);
             stockRecalc(prefix);
@@ -595,7 +598,7 @@
             $b.attr('class', 'stock-onhand ' + m.state).text(Number(m.on_hand).toLocaleString() + (m.unit_name ? ' ' + m.unit_name : ''));
             $row.find('.s-info').text(
                 [m.sku_code ? 'SKU ' + m.sku_code : 'ยังไม่มีรหัส SKU', m.barcode ? 'Barcode ' + m.barcode : null,
-                 'แจ้งเตือนเมื่อเหลือ ≤ ' + m.alert_qty].filter(Boolean).join(' · ')
+                 'Min Stock ' + m.alert_qty].filter(Boolean).join(' · ')
             );
         }
 

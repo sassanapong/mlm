@@ -76,7 +76,7 @@
                     <th class="whitespace-nowrap">ชื่อสินค้าย่อย</th>
                     <th class="whitespace-nowrap">Barcode</th>
                     <th class="text-right whitespace-nowrap">คงเหลือ</th>
-                    <th class="text-right whitespace-nowrap">แจ้งเตือน ≤</th>
+                    <th class="text-right whitespace-nowrap">Min Stock</th>
                     <th class="text-center whitespace-nowrap">สถานะ</th>
                     <th class="text-right whitespace-nowrap">ตัดขายในช่วง</th>
                     <th class="whitespace-nowrap">ใช้ในสินค้า (จำนวนต่อชุด)</th>

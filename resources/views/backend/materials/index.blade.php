@@ -48,7 +48,7 @@
                                     <th>ชื่อวัตถุดิบ / สินค้าย่อย</th>
                                     <th>Barcode</th>
                                     <th style="text-align:right;">คงเหลือ</th>
-                                    <th style="text-align:right;">แจ้งเตือน ≤</th>
+                                    <th style="text-align:right;">Min Stock</th>
                                     <th style="text-align:center;">ใช้ในสินค้า</th>
                                     <th style="text-align:center;">Status</th>
                                     <th>Action</th>
@@ -125,7 +125,7 @@
                             <input name="unit_name" type="text" class="form-control" maxlength="50" placeholder="ห่อ">
                         </div>
                         <div class="col-span-4">
-                            <label class="form-label">แจ้งเตือนเมื่อเหลือ ≤ <span class="text-danger alert_qty_err _err"></span></label>
+                            <label class="form-label" title="เมื่อคงเหลือ ≤ ค่านี้ จะขึ้นสถานะ 'ใกล้หมด' (สีเหลือง) ในทุกหน้า">Min Stock <span class="text-danger alert_qty_err _err"></span></label>
                             <input name="alert_qty" type="number" min="0" step="1" class="form-control" value="0">
                         </div>
                         <div class="col-span-4">
