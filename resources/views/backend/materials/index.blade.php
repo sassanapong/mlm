@@ -4,10 +4,12 @@
 @endsection
 
 @section('css')
-    <!-- dropify -->
-    <link rel="stylesheet" href="{{ asset('backend/dist/css/dropify.min.css') }}">
-    <!-- summernote -->
-    <link rel="stylesheet" href="{{ asset('backend/dist/summernote-0.8.18-dist/summernote-lite.min.css') }}">
+<style>
+    .mt-badge { display: inline-block; font-size: 12px; border-radius: 999px; padding: 1px 10px; white-space: nowrap; }
+    .mt-badge.ok { background: #dcfce7; color: #166534; }
+    .mt-badge.low { background: #fef9c3; color: #854d0e; }
+    .mt-badge.out { background: #fee2e2; color: #991b1b; }
+</style>
 @endsection
 
 
@@ -15,20 +17,22 @@
 <nav aria-label="breadcrumb" class="-intro-x mr-auto hidden sm:flex">
     <ol class="breadcrumb">
         <li class="breadcrumb-item"><a href="#">จัดการสินค้า</a></li>
-        <li class="breadcrumb-item active" aria-current="page">เพิ่มวัตถุดิบ</li>
+        <li class="breadcrumb-item active" aria-current="page">วัตถุดิบ / SKU</li>
     </ol>
 </nav>
 @endsection
 @section('content')
 
-
             {{-- BEGIN TABLE --}}
             <div class="intro-y col-span-12 flex flex-wrap sm:flex-nowrap items-center mt-4">
                 <div class="">
                     <button class="btn btn-primary shadow-md mr-2" data-tw-toggle="modal"
-                        data-tw-target="#add_product_materials">
-                        เพิ่มวัตถุดิบ
+                        data-tw-target="#add_product_materials" onclick="resetMaterialForm()">
+                        + เพิ่มวัตถุดิบ / SKU
                     </button>
+                </div>
+                <div class="text-slate-500 text-sm ml-2">
+                    รายการนี้ใช้เลือกในหน้า จัดการสินค้า (จัดการ Stock) และใบสั่งซื้อ (PO) — สต็อกนับที่แต่ละ SKU
                 </div>
             </div>
 
@@ -39,29 +43,39 @@
                             class="table table-striped table-bordered nowrap">
                             <thead class="thead_txt_center">
                                 <tr style="width:100%;">
-                                    <th style="width: 10%; text-align:center;">#</th>
-                                    <th style="width: 55%; text-align:center;">Material</th>
-                                    <th style="width: 55%; text-align:center;">Status</th>
-                                    <th style="width: 15%;">Action</th>
+                                    <th style="text-align:center;">#</th>
+                                    <th>รหัส SKU</th>
+                                    <th>ชื่อวัตถุดิบ / สินค้าย่อย</th>
+                                    <th>Barcode</th>
+                                    <th style="text-align:right;">คงเหลือ</th>
+                                    <th style="text-align:right;">แจ้งเตือน ≤</th>
+                                    <th style="text-align:center;">ใช้ในสินค้า</th>
+                                    <th style="text-align:center;">Status</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody class="tbody_txt_center">
                                 @foreach ($materials as $key => $item)
+                                    @php
+                                        $qty = $onHand[$item->id] ?? 0;
+                                        $state = \App\Services\StockService::state($qty, (int) $item->alert_qty);
+                                    @endphp
                                     <tr>
-
                                         <td class="text-center">{{ $key + 1 }}</td>
+                                        <td class="font-medium">{{ $item->sku_code ?: '-' }}</td>
                                         <td>{{ $item->materials_name }}</td>
-
+                                        <td>{{ $item->barcode ?: '-' }}</td>
+                                        <td style="text-align:right;">
+                                            <span class="mt-badge {{ $state }}">{{ number_format($qty) }} {{ $item->unit_name }}</span>
+                                        </td>
+                                        <td style="text-align:right;">{{ number_format((int) $item->alert_qty) }}</td>
+                                        <td style="text-align:center;">{{ $usedIn[$item->id] ?? 0 }}</td>
                                         <td style="text-align:center;">
-
                                             @if ($item->status == 1)
-                                                <button class="btn btn-sm btn-warning mr-2 text-success">เปิดการใช้งาน
-                                                </button>
+                                                <span class="text-success">เปิดการใช้งาน</span>
                                             @else
-                                                <button class="btn btn-sm btn-warning mr-2 text-danger">ปิดการใช้งาน
-                                                </button>
+                                                <span class="text-danger">ปิดการใช้งาน</span>
                                             @endif
-
                                         </td>
                                         <td>
                                             <button class="btn btn-sm btn-warning mr-2" data-tw-toggle="modal"
@@ -78,236 +92,129 @@
             </div>
             {{-- END TABLE --}}
 
-
-
-    <!-- BEGIN: Modal Content -->
-    <div id="add_product_materials" class="modal" data-tw-backdrop="static" tabindex="-1" aria-hidden="true">
+    @foreach (['add' => ['add_product_materials', 'add_materials', 'เพิ่มวัตถุดิบ / SKU'], 'edit' => ['edit_product_materials', 'edit_materials', 'แก้ไขวัตถุดิบ / SKU']] as $mode => [$modalId, $formId, $title])
+    <div id="{{ $modalId }}" class="modal" data-tw-backdrop="static" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog ">
             <div class="modal-content">
-                <form id="add_materials" method="post">
-
-                    <!-- BEGIN: Modal Header -->
+                <form id="{{ $formId }}" method="post">
                     <div class="modal-header">
-                        <h2 class="font-medium text-base mr-auto">เพิ่ม หมวดวัตถุดิบ</h2>
+                        <h2 class="font-medium text-base mr-auto">{{ $title }}</h2>
                         <a data-tw-dismiss="modal" href="javascript:;"> <i data-lucide="x"
                                 class="w-8 h-8 text-slate-400"></i>
                         </a>
-                    </div> <!-- END: Modal Header -->
-                    <!-- BEGIN: Modal Body -->
-
+                    </div>
                     <div class="modal-body grid grid-cols-12 gap-4 gap-y-3 bg-slate-100/50">
                         @csrf
+                        @if ($mode === 'edit')
+                            <input type="hidden" name="materials_id" value="">
+                        @endif
+                        <div class="col-span-6">
+                            <label class="form-label">รหัส SKU <span class="text-danger sku_code_err _err"></span></label>
+                            <input name="sku_code" type="text" class="form-control" maxlength="50" placeholder="เช่น MDK001">
+                        </div>
                         <div class="col-span-12">
-                            <div>
-                                <label for="regular-form-1" class="form-label">Materials Name :
-                                    <span class="text-danger materials_name_err _err"></span>
-                                </label>
-                                <input name="materials_name" id="materials_name" type="text" class="form-control">
-                            </div>
+                            <label class="form-label">ชื่อวัตถุดิบ / สินค้าย่อย * <span class="text-danger materials_name_err _err"></span></label>
+                            <input name="materials_name" type="text" class="form-control" maxlength="255" placeholder="เช่น กาแฟภีม 39in1">
                         </div>
                         <div class="col-span-6">
+                            <label class="form-label">Barcode <span class="text-danger barcode_err _err"></span></label>
+                            <input name="barcode" type="text" class="form-control" maxlength="100">
                         </div>
-                        <div class="col-span-6">
-                            <div>
-                                <select type="text" class="rounded" name="status" id="status"
-                                    style="width:100%; padding: 4px; font-size:14px;">
-                                    <option value="" selected>เลือกสถานะ</option>
-                                    <option value="0">ปิดการใช้งาน</option>
-                                    <option selected value="1">เปิดการใช้งาน</option>
-                                </select>
-                            </div>
+                        <div class="col-span-4">
+                            <label class="form-label">หน่วย</label>
+                            <input name="unit_name" type="text" class="form-control" maxlength="50" placeholder="ห่อ">
                         </div>
-                    </div> <!-- END: Modal Body -->
-
-                    <!-- BEGIN: Modal Footer -->
-                    {{-- <input type="hidden" name="id" id="id"> --}}
-                    <div class="modal-footer">
-                        {{-- <button type="button" data-tw-dismiss="modal"
-                            class="btn btn-outline-danger w-20 mr-1">ไม่ผ่าน</button> --}}
-                        {{-- <button type="submit" class="btn btn-outline-success  w-20">ตกลง</button> --}}
-                        <button type="submit" id="submit" class="btn btn-outline-success  w-20">ตกลง</button>
+                        <div class="col-span-4">
+                            <label class="form-label">แจ้งเตือนเมื่อเหลือ ≤ <span class="text-danger alert_qty_err _err"></span></label>
+                            <input name="alert_qty" type="number" min="0" step="1" class="form-control" value="0">
+                        </div>
+                        <div class="col-span-4">
+                            <label class="form-label">สถานะ <span class="text-danger status_err _err"></span></label>
+                            <select class="form-select" name="status">
+                                <option value="1" selected>เปิดการใช้งาน</option>
+                                <option value="0">ปิดการใช้งาน</option>
+                            </select>
+                        </div>
                     </div>
-                    <!-- END: Modal Footer -->
+                    <div class="modal-footer">
+                        <button type="button" data-tw-dismiss="modal" class="btn btn-outline-secondary w-20 mr-1">ยกเลิก</button>
+                        <button type="submit" class="btn btn-outline-success w-20">ตกลง</button>
+                    </div>
                 </form>
-
             </div>
         </div>
-    </div> <!-- END: Modal Content -->
-
-    <!-- BEGIN: Modal Content -->
-    <div id="edit_product_materials" class="modal" data-tw-backdrop="static" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog ">
-            <div class="modal-content">
-                <form id="edit_materials" method="post">
-
-                    <!-- BEGIN: Modal Header -->
-                    <div class="modal-header">
-                        <h2 class="font-medium text-base mr-auto">แก้ไข หมวดวัตถุดิบ</h2>
-                        <a data-tw-dismiss="modal" href="javascript:;"> <i data-lucide="x"
-                                class="w-8 h-8 text-slate-400"></i>
-                        </a>
-                    </div> <!-- END: Modal Header -->
-                    <!-- BEGIN: Modal Body -->
-
-                    <div class="modal-body grid grid-cols-12 gap-4 gap-y-3 bg-slate-100/50">
-                        @csrf
-                        <div class="col-span-12">
-                            <div>
-                                <label for="regular-form-1" class="form-label">Materials Name :
-                                    <span class="text-danger materials_name_err _err"></span>
-                                </label>
-                                <input name="materials_name" id="materials_name" type="text" class="form-control">
-                                <input type="hidden" class="form-control" id="materials_id" name="materials_id"
-                                    value="">
-                            </div>
-                        </div>
-                        <div class="col-span-6">
-                        </div>
-                        <div class="col-span-6">
-                            <div id="selected_status">
-                                <select type="text" class="rounded" name="status" id="status"
-                                    style="width:100%; padding: 4px; font-size:14px;">
-                                    <option value="" selected>เลือกสถานะ</option>
-                                    <option value="0">ปิดการใช้งาน</option>
-                                    <option selected value="1">เปิดการใช้งาน</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div> <!-- END: Modal Body -->
-
-                    <!-- BEGIN: Modal Footer -->
-                    {{-- <input type="hidden" name="id" id="id"> --}}
-                    <div class="modal-footer">
-                        {{-- <button type="button" data-tw-dismiss="modal"
-                            class="btn btn-outline-danger w-20 mr-1">ไม่ผ่าน</button> --}}
-                        {{-- <button type="submit" class="btn btn-outline-success  w-20">ตกลง</button> --}}
-                        <button type="submit" id="submit" class="btn btn-outline-success  w-20">ตกลง</button>
-                    </div>
-                    <!-- END: Modal Footer -->
-                </form>
-
-            </div>
-        </div>
-    </div> <!-- END: Modal Content -->
+    </div>
+    @endforeach
 @endsection
 
 @section('script')
 <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.3.2/js/dataTables.buttons.min.js"></script>
-    <!-- dropify -->
-    <script src="{{ asset('backend/dist/js/dropify.min.js') }}"></script>
-    <!-- summernote -->
-    <script src="{{ asset('backend/dist/summernote-0.8.18-dist/summernote-lite.min.js') }}"></script>
 
-    {{-- BEGIN DataTable --}}
     <script>
         $(document).ready(function() {
-            $('#table_product_materials').DataTable({});
+            $('#table_product_materials').DataTable({ order: [] });
         });
     </script>
 
-
-
     <script>
-        function printErrorMsg(msg) {
-            console.log(msg);
-            $('._err').text('');
+        function printErrorMsg($form, msg) {
+            $form.find('._err').text('');
             $.each(msg, function(key, value) {
-                $('.' + key + '_err').text(`*${value}*`);
+                $form.find('.' + key + '_err').text(`*${value}*`);
             });
         }
-        $('#add_materials').submit(function(e) {
-            e.preventDefault();
-            const myModal = tailwind.Modal.getInstance(document.querySelector("#add_product_materials"));
-            var formData = new FormData($(this)[0]);
-            $.ajax({
-                url: '{{ route('store_materials') }}',
-                method: 'POST',
-                data: formData,
-                contentType: false,
-                processData: false,
 
-                success: function(data) {
-                    if ($.isEmptyObject(data.error) || data.status == "success") {
+        function resetMaterialForm() {
+            var $f = $('#add_materials');
+            $f[0].reset();
+            $f.find('._err').text('');
+        }
 
-                        myModal.hide();
-                        Swal.fire({
-                            icon: 'success',
-                            title: `บันทึกข้อมูลเรียบร้อย`,
-                            confirmButtonColor: '#84CC18',
-                            confirmButtonText: 'ยืนยัน',
-                            timer: 3000,
-                        }).then((result) => {
-                            if (result.value) {
-                                window.location.reload();
-                            }
-                        });
-                    } else {
-                        printErrorMsg(data.error);
+        function submitMaterial(formSel, modalSel, url) {
+            $(formSel).submit(function(e) {
+                e.preventDefault();
+                var $form = $(this);
+                const myModal = tailwind.Modal.getInstance(document.querySelector(modalSel));
+                $.ajax({
+                    url: url,
+                    method: 'POST',
+                    data: new FormData(this),
+                    contentType: false,
+                    processData: false,
+                    success: function(data) {
+                        if (data.status == "success") {
+                            myModal.hide();
+                            Swal.fire({
+                                icon: 'success',
+                                title: `บันทึกข้อมูลเรียบร้อย`,
+                                confirmButtonColor: '#84CC18',
+                                confirmButtonText: 'ยืนยัน',
+                                timer: 3000,
+                            }).then(() => window.location.reload());
+                        } else {
+                            printErrorMsg($form, data.error);
+                        }
                     }
-                }
-            })
-        });
-
-
-        $('#edit_materials').submit(function(e) {
-            e.preventDefault();
-            const myModal = tailwind.Modal.getInstance(document.querySelector("#edit_product_materials"));
-            var formData = new FormData($(this)[0]);
-            $.ajax({
-                url: '{{ route('update_materials') }}',
-                method: 'POST',
-                data: formData,
-                contentType: false,
-                processData: false,
-
-                success: function(data) {
-                    if ($.isEmptyObject(data.error) || data.status == "success") {
-
-                        myModal.hide();
-                        Swal.fire({
-                            icon: 'success',
-                            title: `บันทึกข้อมูลเรียบร้อย`,
-                            confirmButtonColor: '#84CC18',
-                            confirmButtonText: 'ยืนยัน',
-                            timer: 3000,
-                        }).then((result) => {
-                            if (result.value) {
-                                window.location.reload();
-                            }
-                        });
-                    } else {
-                        printErrorMsg(data.error);
-                    }
-                }
-            })
-        });
-
+                });
+            });
+        }
+        submitMaterial('#add_materials', '#add_product_materials', '{{ route('store_materials') }}');
+        submitMaterial('#edit_materials', '#edit_product_materials', '{{ route('update_materials') }}');
 
         function edit_product_materials(id) {
-            console.log(id);
-
+            var $f = $('#edit_materials');
+            $f.find('._err').text('');
             $.ajax({
                 url: '{{ route('get_materials') }}',
                 type: 'POST',
-                data: {
-                    "_token": "{{ csrf_token() }}",
-                    id: id
-                },
+                data: { "_token": "{{ csrf_token() }}", id: id },
                 success: function(data) {
-
-                    console.log(data);
-
-                    $('#edit_product_materials').find('#materials_name').val(data.materials_name);
-                    $('#edit_product_materials').find('#materials_id').val(data.id);
-
-                    $('#edit_product_materials').find("#selected_status select").val(data.status);
-
+                    ['materials_id', 'sku_code', 'materials_name', 'barcode', 'unit_name', 'alert_qty', 'status'].forEach(function(k) {
+                        $f.find('[name=' + k + ']').val(k === 'materials_id' ? data.id : (data[k] === null ? '' : data[k]));
+                    });
                 }
-
-            })
-
+            });
         }
     </script>
-    {{-- BEGIN DataTable --}}
 @endsection

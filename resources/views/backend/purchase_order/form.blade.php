@@ -4,7 +4,7 @@
     $oldItems = old('items');
     $rows = $oldItems !== null
         ? collect($oldItems)->map(function ($r) { return (object) $r; })->values()
-        : $items->map(function ($i) { return (object) ['sku_code' => $i->sku_code, 'name' => $i->name, 'unit_name' => $i->unit_name, 'qty' => $i->qty, 'unit_price' => $i->unit_price]; });
+        : $items->map(function ($i) { return (object) ['materials_id' => $i->materials_id, 'unit_name' => $i->unit_name, 'qty' => $i->qty, 'unit_price' => $i->unit_price]; });
     $vatMode = old('vat_mode', $po->vat_mode);
 @endphp
 
@@ -104,13 +104,15 @@
         {{-- รายการ --}}
         <div class="col-span-12 po-card overflow-auto">
             <h3>รายการสินค้า</h3>
-            <div class="text-slate-500 text-xs mb-2">ใส่รหัส SKU ที่มีอยู่แล้วเพื่อดึงชื่อ/หน่วย/ราคาครั้งก่อน หรือพิมพ์รหัสใหม่เพื่อสร้าง SKU ใหม่ (ใช้ตัดสต็อกร่วมกับหน้าจัดการสินค้า)</div>
+            <div class="text-slate-500 text-xs mb-2">
+                เลือกจากรายการวัตถุดิบ/SKU (ใช้สต็อกร่วมกับหน้าจัดการสินค้า) — ยังไม่มีในรายการ? เพิ่มที่
+                <a href="{{ route('materials') }}" target="_blank" class="text-primary">จัดการสินค้า &gt; วัตถุดิบ / SKU</a> แล้วรีเฟรชหน้านี้
+            </div>
             <table class="po-table" id="po_items">
                 <thead>
                     <tr>
                         <th style="width:40px">#</th>
-                        <th style="width:150px">รหัส SKU</th>
-                        <th>รายการ</th>
+                        <th>วัตถุดิบ / SKU</th>
                         <th style="width:90px">หน่วย</th>
                         <th style="width:110px" class="num">จำนวน</th>
                         <th style="width:130px" class="num">ราคา/หน่วย</th>
@@ -121,9 +123,6 @@
                 <tbody></tbody>
             </table>
             <button type="button" class="btn btn-outline-secondary btn-sm mt-3" id="po_add_row">+ เพิ่มรายการ</button>
-            <datalist id="sku_list">
-                @foreach ($skus as $s)<option value="{{ $s->sku_code }}">{{ $s->materials_name }}</option>@endforeach
-            </datalist>
 
             <div class="flex justify-end mt-4">
                 <table style="min-width:340px; font-size:14px">
@@ -166,26 +165,44 @@
         return (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
+    var poMaterials = @json($materials);
+
+    function poMaterial(id) {
+        id = parseInt(id, 10);
+        return poMaterials.find(function (m) { return m.id === id; }) || null;
+    }
+
     function poAddRow(d) {
         d = d || {};
         var i = poSeq++, n = 'items[' + i + ']';
         var $tr = $('<tr>' +
             '<td class="row-no"></td>' +
-            '<td><input type="text" class="form-control i-code" list="sku_list" maxlength="50"><div class="i-hint text-xs text-slate-500 mt-1"></div></td>' +
-            '<td><input type="text" class="form-control i-name" maxlength="255" placeholder="ชื่อสินค้า"></td>' +
+            '<td><select class="form-select i-mat"></select><div class="i-hint text-xs text-slate-500 mt-1"></div></td>' +
             '<td><input type="text" class="form-control i-unit" maxlength="50"></td>' +
             '<td><input type="number" min="0" step="1" class="form-control text-right i-qty"></td>' +
             '<td><input type="number" min="0" step="0.01" class="form-control text-right i-price"></td>' +
             '<td class="num i-amount">0.00</td>' +
             '<td><button type="button" class="btn btn-sm btn-outline-danger i-del">&times;</button></td>' +
             '</tr>');
-        $tr.find('.i-code').attr('name', n + '[sku_code]').val(d.sku_code || '');
-        $tr.find('.i-name').attr('name', n + '[name]').val(d.name || '');
+        var $sel = $tr.find('.i-mat').attr('name', n + '[materials_id]');
+        $sel.append('<option value="">— เลือกวัตถุดิบ / SKU —</option>');
+        poMaterials.forEach(function (m) {
+            if (!m.active && m.id !== parseInt(d.materials_id, 10)) return;
+            $('<option>').val(m.id).text(m.label + (m.active ? '' : ' (ปิดใช้งาน)')).appendTo($sel);
+        });
+        $sel.val(d.materials_id ? String(d.materials_id) : '');
         $tr.find('.i-unit').attr('name', n + '[unit_name]').val(d.unit_name || '');
         $tr.find('.i-qty').attr('name', n + '[qty]').val(d.qty || '');
         $tr.find('.i-price').attr('name', n + '[unit_price]').val(d.unit_price !== undefined ? d.unit_price : '');
         $('#po_items tbody').append($tr);
+        poShowHint($tr);
         poRecalc();
+    }
+
+    function poShowHint($tr) {
+        var m = poMaterial($tr.find('.i-mat').val());
+        $tr.find('.i-hint').text(m ? 'คงเหลือ ' + Number(m.on_hand).toLocaleString() + (m.unit_name ? ' ' + m.unit_name : '') : '');
+        return m;
     }
 
     function poRecalc() {
@@ -226,16 +243,14 @@
             if ($('#po_items tbody tr').length > 1) { $(this).closest('tr').remove(); poRecalc(); }
         });
         $(document).on('input change', '.i-qty, .i-price, #po_discount, #po_vat_mode, #po_vat_rate', poRecalc);
-        $(document).on('change', '.i-code', function () {
-            var $r = $(this).closest('tr'), code = $.trim($(this).val());
-            $r.find('.i-hint').text('');
-            if (!code) return;
-            $.get('{{ route('purchase_orders_sku') }}', { code: code }, function (res) {
-                if (!res.found) { $r.find('.i-hint').text('SKU ใหม่ (จะสร้างให้เมื่อบันทึก)'); return; }
-                $r.find('.i-name').val(res.name || '');
-                if (res.unit_name && !$r.find('.i-unit').val()) $r.find('.i-unit').val(res.unit_name);
-                if (res.last_price !== null && !$r.find('.i-price').val()) $r.find('.i-price').val(res.last_price);
-                $r.find('.i-hint').text('คงเหลือ ' + Number(res.on_hand).toLocaleString() + (res.last_price !== null ? ' · ราคาล่าสุด ' + money(res.last_price) : ''));
+        $(document).on('change', '.i-mat', function () {
+            var $r = $(this).closest('tr'), m = poShowHint($r);
+            if (!m) return;
+            $r.find('.i-unit').val(m.unit_name || '');
+            $.get('{{ route('purchase_orders_sku') }}', { materials_id: m.id }, function (res) {
+                if (res.last_price === null) return;
+                if (!$r.find('.i-price').val()) $r.find('.i-price').val(res.last_price);
+                $r.find('.i-hint').text($r.find('.i-hint').text() + ' · ราคาซื้อล่าสุด ' + money(res.last_price));
                 poRecalc();
             });
         });

@@ -70,7 +70,7 @@ class PurchaseOrderController extends Controller
             'items' => $items,
             'branches' => DB::table('branchs')->where('status', 1)->whereNull('deleted_at')->get(['id', 'b_code', 'b_name']),
             'warehouses' => DB::table('warehouse')->where('status', 1)->whereNull('deleted_at')->get(['id', 'branch_id_fk', 'w_code', 'w_name']),
-            'skus' => DB::table('matreials')->whereNull('deleted_at')->whereNotNull('sku_code')->orderBy('sku_code')->get(['sku_code', 'materials_name', 'unit_name']),
+            'materials' => \App\Services\StockService::materialOptions($items->pluck('materials_id')->all()),
             'suppliers' => DB::table('purchase_orders')->select('supplier_name')->distinct()->orderBy('supplier_name')->limit(200)->pluck('supplier_name'),
         ];
     }
@@ -119,6 +119,7 @@ class PurchaseOrderController extends Controller
             'vat_mode' => 'required|in:none,exclude,include',
             'vat_rate' => 'nullable|numeric|min:0|max:100',
             'items' => 'required|array|min:1',
+            'items.*.materials_id' => 'nullable|integer',
             'items.*.qty' => 'nullable|integer|min:0',
             'items.*.unit_price' => 'nullable|numeric|min:0',
         ], [
@@ -318,23 +319,14 @@ class PurchaseOrderController extends Controller
 
     /* ---------------- ค้นหา SKU / ตั้งค่าหัวเอกสาร ---------------- */
 
+    /** ราคาซื้อครั้งล่าสุดของวัตถุดิบ (ใช้เติมราคาในฟอร์ม PO) */
     public function sku(Request $request)
     {
-        $m = DB::table('matreials')->whereNull('deleted_at')->where('sku_code', trim((string) $request->code))->first();
-        if (!$m) {
-            return response()->json(['found' => false]);
-        }
         $lastPrice = DB::table('purchase_order_items as i')
             ->join('purchase_orders as p', 'p.id', '=', 'i.purchase_order_id')
-            ->where('i.materials_id', $m->id)->where('p.status', '!=', 'cancelled')
+            ->where('i.materials_id', (int) $request->materials_id)->where('p.status', '!=', 'cancelled')
             ->orderByDesc('i.id')->value('i.unit_price');
-        return response()->json([
-            'found' => true,
-            'name' => $m->materials_name,
-            'unit_name' => $m->unit_name,
-            'on_hand' => \App\Services\StockService::onHand([$m->id])[$m->id],
-            'last_price' => $lastPrice !== null ? (float) $lastPrice : null,
-        ]);
+        return response()->json(['last_price' => $lastPrice !== null ? (float) $lastPrice : null]);
     }
 
     public function company()

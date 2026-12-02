@@ -91,9 +91,11 @@ class ProductController extends Controller
         $pro_size = Product_Size::all()->where('status', '=', '1');
         $pro_unit = ProductsUnit::all()->where('status', '=', '1')->where('lang_id', '=', '1');
         $materials = Matreials::where('status', 1)->get();
-        // สต็อก: จำนวนชุดที่ขายได้ (เฉพาะสินค้าที่เปิดตัดสต็อก) + รายการ SKU สำหรับ autocomplete
+        // สต็อก: จำนวนชุดที่ขายได้ (เฉพาะสินค้าที่เปิดตัดสต็อก) + รายการวัตถุดิบ/SKU สำหรับ dropdown
         $stock_sets = StockService::availableSets(collect($product)->pluck('products_id')->all());
-        $stock_skus = DB::table('matreials')->whereNull('deleted_at')->whereNotNull('sku_code')->orderBy('sku_code')->get(['sku_code', 'materials_name']);
+        $stock_materials = StockService::materialOptions(
+            DB::table('product_materals')->whereNull('deleted_at')->distinct()->pluck('matreials_id')->all()
+        );
         // dd($product);
         $data = array(
             'Product' => $product,
@@ -102,7 +104,7 @@ class ProductController extends Controller
             'Product_unit' => $pro_unit,
             'materials' => $materials,
             'stock_sets' => $stock_sets,
-            'stock_skus' => $stock_skus,
+            'stock_materials' => $stock_materials,
             'cat' => $cat
         );
         return view('backend/product/product', $data);
@@ -498,23 +500,12 @@ class ProductController extends Controller
         return back();
     }
 
-    /** ค้นหา SKU จากรหัส (ใช้ในส่วนจัดการ Stock ของฟอร์มสินค้า) */
-    public function stock_item_lookup(Request $request)
+    /** รายการวัตถุดิบ/SKU ล่าสุด (ปุ่ม "โหลดรายการใหม่" ในส่วนจัดการ Stock) */
+    public function stock_materials()
     {
-        $item = DB::table('matreials')->whereNull('deleted_at')->where('sku_code', trim((string) $request->code))->first();
-        if (!$item) {
-            return response()->json(['found' => false]);
-        }
-        $onHand = StockService::onHand([$item->id])[$item->id];
-        return response()->json([
-            'found' => true,
-            'name' => $item->materials_name,
-            'barcode' => $item->barcode,
-            'unit_name' => $item->unit_name,
-            'alert_qty' => (int) $item->alert_qty,
-            'on_hand' => $onHand,
-            'state' => StockService::state($onHand, (int) $item->alert_qty),
-        ]);
+        return response()->json(StockService::materialOptions(
+            DB::table('product_materals')->whereNull('deleted_at')->distinct()->pluck('matreials_id')->all()
+        ));
     }
 
     public function get_slide_product(Request $request)

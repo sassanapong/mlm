@@ -2,8 +2,8 @@
     จัดการ Stock สินค้า (ใช้ทั้งฟอร์มเพิ่ม และแก้ไขสินค้า)
     @include('backend.product._stock_items', ['prefix' => 'add' | 'edit'])
 
-    สินค้า 1 ชุด ประกอบด้วย SKU อะไร กี่ชิ้น เช่น XL9 แบบลัง = MDK001 กาแฟภีม 39in1 × 20 ห่อ
-    ยอดคงเหลือนับที่ SKU (เพิ่มสต็อกที่เมนู คลังสินค้า > รับเข้าสินค้า)
+    สินค้า 1 ชุด ประกอบด้วยวัตถุดิบ/SKU อะไร กี่ชิ้น เช่น XL9 แบบลัง = MDK001 กาแฟภีม 39in1 × 20 ห่อ
+    รายการ SKU มาจากหน้า จัดการสินค้า > วัตถุดิบ (ที่เดียว) — ยอดคงเหลือนับที่ SKU
 --}}
 <div class="col-span-12">
     <div class="stock-box" id="stock_box_{{ $prefix }}" data-prefix="{{ $prefix }}">
@@ -20,8 +20,10 @@
         </div>
 
         <div class="stock-box__hint">
-            ระบุสินค้าย่อย (SKU) และจำนวนที่อยู่ในชุด เช่น <b>MDK001</b> กาแฟภีม 39in1 จำนวน <b>20</b> ห่อ
-            เพื่อใช้ตัดสต็อก สะสมยอด และสรุปยอด — รหัส SKU เดิมจะใช้สต็อกร่วมกันทุกสินค้า
+            เลือกวัตถุดิบ/SKU และจำนวนที่อยู่ใน 1 ชุด เช่น <b>MDK001</b> กาแฟภีม 39in1 จำนวน <b>20</b> ห่อ
+            เพื่อใช้ตัดสต็อก สะสมยอด และสรุปยอด —
+            ยังไม่มีในรายการ? เพิ่มที่ <a href="{{ route('materials') }}" target="_blank" class="text-primary">จัดการสินค้า &gt; วัตถุดิบ / SKU</a>
+            แล้วกด <a href="javascript:;" class="text-primary stock-refresh">โหลดรายการใหม่</a>
         </div>
 
         <div class="stock-rows"></div>
@@ -46,7 +48,8 @@
         </div>
         <div class="stock-box__foot">
             เพิ่ม/ลดสต็อกที่เมนู <a href="{{ route('receive') }}" target="_blank" class="text-primary">รับเข้าสินค้า</a> /
-            <a href="{{ route('takeout') }}" target="_blank" class="text-primary">ออกสินค้า</a> ·
+            <a href="{{ route('takeout') }}" target="_blank" class="text-primary">ออกสินค้า</a> /
+            <a href="{{ route('purchase_orders') }}" target="_blank" class="text-primary">ใบสั่งซื้อ (PO)</a> ·
             ดูภาพรวมที่ <a href="{{ route('stock_summary') }}" target="_blank" class="text-primary">สรุปสต็อก</a>
         </div>
     </div>

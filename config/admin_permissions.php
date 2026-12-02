@@ -76,7 +76,7 @@ return [
             'items' => [
                 'product.products' => [
                     'label' => 'จัดการสินค้า',
-                    'routes' => ['products', 'product/store', 'product/edit', 'product/edit_data', 'product/delete', 'product/get/slide', 'product/slide/update', 'product_stock_item_lookup'],
+                    'routes' => ['products', 'product/store', 'product/edit', 'product/edit_data', 'product/delete', 'product/get/slide', 'product/slide/update', 'product_stock_materials'],
                 ],
                 'product.category' => [
                     'label' => 'หมวดหมู่สินค้า',

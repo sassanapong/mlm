@@ -94,8 +94,7 @@ Route::prefix('admin')->middleware(['admin', 'admin.permission'])->group(functio
     Route::get('product/delete/{id}', 'Backend\ProductController@destroy')->name('product/delete');
     Route::post('product/get/slide', 'Backend\ProductController@get_slide_product')->name('product/get/slide');
     Route::post('product/slide/update', 'Backend\ProductController@slide_update')->name('product/slide/update');
-    Route::get('product/stock_item_lookup', 'Backend\ProductController@stock_item_lookup')->name('product_stock_item_lookup');
-    // END product
+    Route::get('product/stock_materials', 'Backend\ProductController@stock_materials')->name('product_stock_materials');    // END product
 
     // BEGIN product category
     Route::get('product_category', 'Backend\Product_CategoryController@index')->name('product_category');

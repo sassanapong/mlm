@@ -184,21 +184,54 @@ class StockService
      * ------------------------------------------------------------------ */
 
     /**
-     * $rows: [['sku_code','name','barcode','unit_name','qty','alert_qty'], ...]
-     * - หา SKU จาก sku_code (ถ้าไม่มีก็สร้างใหม่) แล้วอัปเดตชื่อ/บาร์โค้ด/จุดแจ้งเตือน
+     * รายการวัตถุดิบ/SKU สำหรับ dropdown (ฟอร์มสินค้า / PO) พร้อมยอดคงเหลือ
+     * $includeIds: id ที่ต้องแสดงแม้ปิดใช้งานแล้ว (เช่น ที่สินค้านี้ใช้อยู่)
+     */
+    public static function materialOptions(array $includeIds = []): array
+    {
+        $rows = DB::table('matreials')
+            ->whereNull('deleted_at')
+            ->where(function ($q) use ($includeIds) {
+                $q->where('status', 1)->orWhereIn('id', $includeIds ?: [0]);
+            })
+            ->orderByRaw('sku_code IS NULL, sku_code')
+            ->orderBy('materials_name')
+            ->get(['id', 'sku_code', 'materials_name', 'barcode', 'unit_name', 'alert_qty', 'status']);
+        $stock = static::onHand($rows->pluck('id')->all());
+
+        return $rows->map(function ($m) use ($stock) {
+            $onHand = $stock[$m->id] ?? 0;
+            return [
+                'id' => (int) $m->id,
+                'sku_code' => $m->sku_code,
+                'name' => $m->materials_name,
+                'barcode' => $m->barcode,
+                'unit_name' => $m->unit_name,
+                'alert_qty' => (int) $m->alert_qty,
+                'on_hand' => $onHand,
+                'state' => static::state($onHand, (int) $m->alert_qty),
+                'active' => (int) $m->status === 1,
+                'label' => ($m->sku_code ? $m->sku_code . ' - ' : '') . $m->materials_name,
+            ];
+        })->all();
+    }
+
+    /**
+     * $rows: [['materials_id' => int, 'qty' => int], ...]  (เลือกจากหน้า วัตถุดิบ / SKU)
      * - แถวที่ถูกเอาออกจะ soft delete (deleted_at) ใน product_materals
      */
     public static function saveProductComponents(int $productId, array $rows, bool $autoDeduct): void
     {
         DB::transaction(function () use ($productId, $rows, $autoDeduct) {
+            $validIds = DB::table('matreials')->whereNull('deleted_at')
+                ->whereIn('id', array_map('intval', array_column($rows, 'materials_id')) ?: [0])
+                ->pluck('id')->map(function ($id) { return (int) $id; })->all();
+
             $wanted = []; // materials_id => qty
             foreach ($rows as $row) {
+                $mid = (int) ($row['materials_id'] ?? 0);
                 $qty = (int) ($row['qty'] ?? 0);
-                if ($qty <= 0) {
-                    continue;
-                }
-                $mid = static::findOrCreateSku($row + ['alert_qty' => 0]);
-                if (!$mid) {
+                if ($qty <= 0 || !in_array($mid, $validIds, true)) {
                     continue;
                 }
                 $wanted[$mid] = ($wanted[$mid] ?? 0) + $qty;
@@ -225,51 +258,6 @@ class StockService
 
             DB::table('products')->where('id', $productId)->update(['stock_auto_deduct' => $autoDeduct ? 1 : 0]);
         });
-    }
-
-    /**
-     * หา SKU จาก sku_code (หรือชื่อ ถ้าไม่มีรหัส) ถ้าไม่มีก็สร้างใหม่ แล้วอัปเดตฟิลด์ที่ส่งมา
-     * $row: sku_code, name, barcode?, unit_name?, alert_qty? — คืน materials_id หรือ null
-     */
-    public static function findOrCreateSku(array $row): ?int
-    {
-        $code = trim((string) ($row['sku_code'] ?? ''));
-        $name = trim((string) ($row['name'] ?? ''));
-        if ($code === '' && $name === '') {
-            return null;
-        }
-
-        $material = $code !== ''
-            ? DB::table('matreials')->where('sku_code', $code)->whereNull('deleted_at')->first()
-            : DB::table('matreials')->whereNull('sku_code')->where('materials_name', $name)->whereNull('deleted_at')->first();
-
-        $fields = [];
-        if ($name !== '') {
-            $fields['materials_name'] = $name;
-        }
-        foreach (['barcode', 'unit_name'] as $k) {
-            if (isset($row[$k]) && trim((string) $row[$k]) !== '') {
-                $fields[$k] = trim((string) $row[$k]);
-            }
-        }
-        if (array_key_exists('alert_qty', $row)) {
-            $fields['alert_qty'] = max(0, (int) $row['alert_qty']);
-        }
-
-        if ($material) {
-            if ($fields) {
-                DB::table('matreials')->where('id', $material->id)->update($fields + ['updated_at' => now()]);
-            }
-            return (int) $material->id;
-        }
-
-        return (int) DB::table('matreials')->insertGetId($fields + [
-            'sku_code' => $code !== '' ? $code : null,
-            'materials_name' => $name !== '' ? $name : $code,
-            'status' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
     }
 
     /**

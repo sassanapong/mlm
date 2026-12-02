@@ -86,21 +86,22 @@ class PurchaseOrderService
                 }
             }
 
+            // เลือกจากหน้า วัตถุดิบ / SKU เท่านั้น (ไม่สร้าง SKU ใหม่จากใบ PO)
+            $materials = DB::table('matreials')->whereNull('deleted_at')
+                ->whereIn('id', array_map('intval', array_column($data['items'], 'materials_id')) ?: [0])
+                ->get()->keyBy('id');
+
             $items = [];
             foreach ($data['items'] as $row) {
                 $qty = (int) ($row['qty'] ?? 0);
-                if ($qty <= 0) {
+                $mid = (int) ($row['materials_id'] ?? 0);
+                if ($qty <= 0 || !$mid) {
                     continue;
                 }
-                $mid = StockService::findOrCreateSku([
-                    'sku_code' => $row['sku_code'] ?? '',
-                    'name' => $row['name'] ?? '',
-                    'unit_name' => $row['unit_name'] ?? '',
-                ]);
-                if (!$mid) {
-                    continue;
+                $m = $materials[$mid] ?? null;
+                if (!$m) {
+                    throw new RuntimeException('ไม่พบวัตถุดิบ/SKU ที่เลือก (อาจถูกลบไปแล้ว)');
                 }
-                $m = DB::table('matreials')->where('id', $mid)->first();
                 $items[] = [
                     'materials_id' => $mid,
                     'sku_code' => $m->sku_code,
