@@ -80,6 +80,8 @@ class LoginController extends Controller
       ->where('password', '=', md5($req->password))
       ->first();
 
+    \App\Models\AdminLoginLog::record($get_member, $req->username, (bool) $get_member, $req);
+
     if ($get_member) {
 
       session()->forget('access_from_admin');

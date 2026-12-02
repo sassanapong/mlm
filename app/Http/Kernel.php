@@ -67,6 +67,7 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'admin' => \App\Http\Middleware\Admin::class,
+        'admin.permission' => \App\Http\Middleware\AdminPermission::class,
         'auth.jwt' => \App\Http\Middleware\AuthenticateJWT::class,
         'prevent-repeated-clicks' => \App\Http\Middleware\PreventRepeatedClicks::class,
     ];

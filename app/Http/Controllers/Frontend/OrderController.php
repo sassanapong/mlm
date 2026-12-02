@@ -332,8 +332,12 @@ class OrderController extends Controller
             $product = null;
         }
 
+        // จำนวนที่สั่งได้ (null = ไม่จำกัด / สินค้าไม่ได้เปิดตัดสต็อก)
+        $stock_left = $product ? (\App\Services\StockService::availableSets([$product->products_id])[$product->products_id] ?? null) : null;
+
         $data = array(
-            'product' => $product
+            'product' => $product,
+            'stock_left' => $stock_left,
         );
         return $data;
     }
@@ -350,13 +354,17 @@ class OrderController extends Controller
             })->values();
         }
 
+        // สต็อก: เฉพาะสินค้าที่เปิดตัดสต็อกอัตโนมัติ
+        $stockSets = \App\Services\StockService::availableSets($products->pluck('products_id')->all());
+
         return [
             'status' => 'success',
-            'products' => $products->map(function ($product) {
+            'products' => $products->map(function ($product) use ($stockSets) {
                 return [
                     'products_id' => $product->products_id,
                     'product_name' => $product->product_name,
                     'image_url' => asset($product->img_url . $product->product_img),
+                    'out_of_stock' => isset($stockSets[$product->products_id]) && $stockSets[$product->products_id] <= 0,
                 ];
             })->values(),
         ];

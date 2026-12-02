@@ -1242,6 +1242,9 @@ class ConfirmCartController extends Controller
                     }
                 }
 
+                // ตัดสต็อกสินค้า (บิลเข้าสถานะ 5) — ไม่ทำให้การชำระเงินล้ม
+                \App\Services\StockService::syncOrderSafe($order->id);
+
                 DB::commit();
                 return $resule;
             } else {

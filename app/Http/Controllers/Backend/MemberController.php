@@ -82,9 +82,22 @@ class MemberController extends Controller
             ]
         );
 
+        // ตำแหน่งสิทธิ์ (admin_roles) — ผู้ที่ไม่ใช่ผู้บริหารห้ามมอบสิทธิ์ผู้บริหาร
+        $validator->after(function ($v) use ($request) {
+            if ($request->filled('admin_role_id')) {
+                $role = \App\Models\AdminRole::find($request->admin_role_id);
+                if (!$role) {
+                    $v->errors()->add('admin_role_id', 'ไม่พบสิทธิ์ที่เลือก');
+                } elseif ($role->is_super && !\App\Services\AdminPermission::isSuper()) {
+                    $v->errors()->add('admin_role_id', 'เฉพาะผู้บริหารเท่านั้นที่กำหนดสิทธิ์ผู้บริหารได้');
+                }
+            }
+        });
+
         if (!$validator->fails()) {
 
             $dataprepare = [
+                'admin_role_id' => $request->admin_role_id ?: null,
                 'username' => $request->username,
                 'password' => md5($request->password),
                 'name' => $request->name,

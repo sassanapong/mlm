@@ -11,9 +11,19 @@ Route::get('/admin', function () {
 })->name('/admin');
 
 
-Route::prefix('admin')->middleware('admin')->group(function () {
+Route::prefix('admin')->middleware(['admin', 'admin.permission'])->group(function () {
 
     Route::get('Dashboard', 'Backend\HomeController@home')->name('admin.Dashboard');
+
+    // BEGIN สิทธิ์การใช้งาน (Role / Permission)
+    Route::get('roles', 'Backend\AdminRoleController@index')->name('admin_roles');
+    Route::get('roles/create', 'Backend\AdminRoleController@create')->name('admin_roles_create');
+    Route::post('roles', 'Backend\AdminRoleController@store')->name('admin_roles_store');
+    Route::get('roles/{id}/edit', 'Backend\AdminRoleController@edit')->name('admin_roles_edit');
+    Route::post('roles/{id}', 'Backend\AdminRoleController@update')->name('admin_roles_update');
+    Route::post('roles-assign', 'Backend\AdminRoleController@assign')->name('admin_roles_assign');
+    Route::get('login_logs', 'Backend\AdminLoginLogController@index')->name('admin_login_logs');
+    // END สิทธิ์การใช้งาน
 
     Route::get('getProvince', 'Backend\AddressController@getProvince')->name('admin_getProvince');
     Route::get('getDistrict', 'Backend\AddressController@getDistrict')->name('admin_getDistrict');
@@ -84,6 +94,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('product/delete/{id}', 'Backend\ProductController@destroy')->name('product/delete');
     Route::post('product/get/slide', 'Backend\ProductController@get_slide_product')->name('product/get/slide');
     Route::post('product/slide/update', 'Backend\ProductController@slide_update')->name('product/slide/update');
+    Route::get('product/stock_item_lookup', 'Backend\ProductController@stock_item_lookup')->name('product_stock_item_lookup');
     // END product
 
     // BEGIN product category
@@ -176,6 +187,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // BEGIN Stock_report
     Route::get('stock', 'Backend\StockController@index')->name('stock');
     Route::get('stock/get_data_stock_report', 'Backend\StockController@get_data_stock_report')->name('get_data_stock_report');
+    Route::get('stock/summary', 'Backend\StockSummaryController@index')->name('stock_summary');
     // END Stock_report
 
 
@@ -185,6 +197,25 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // END Stock_Card
 
+
+    // BEGIN ใบสั่งซื้อ (PO)
+    Route::get('purchase_orders', 'Backend\PurchaseOrderController@index')->name('purchase_orders');
+    Route::get('purchase_orders/create', 'Backend\PurchaseOrderController@create')->name('purchase_orders_create');
+    Route::post('purchase_orders', 'Backend\PurchaseOrderController@store')->name('purchase_orders_store');
+    Route::get('purchase_orders/report', 'Backend\PurchaseOrderController@report')->name('purchase_orders_report');
+    Route::get('purchase_orders/sku', 'Backend\PurchaseOrderController@sku')->name('purchase_orders_sku');
+    Route::get('purchase_orders/company', 'Backend\PurchaseOrderController@company')->name('purchase_orders_company');
+    Route::post('purchase_orders/company', 'Backend\PurchaseOrderController@companySave')->name('purchase_orders_company_save');
+    Route::get('purchase_orders/{id}', 'Backend\PurchaseOrderController@show')->where('id', '[0-9]+')->name('purchase_orders_show');
+    Route::get('purchase_orders/{id}/edit', 'Backend\PurchaseOrderController@edit')->where('id', '[0-9]+')->name('purchase_orders_edit');
+    Route::post('purchase_orders/{id}', 'Backend\PurchaseOrderController@update')->where('id', '[0-9]+')->name('purchase_orders_update');
+    Route::post('purchase_orders/{id}/submit', 'Backend\PurchaseOrderController@submit')->where('id', '[0-9]+')->name('purchase_orders_submit');
+    Route::post('purchase_orders/{id}/approve', 'Backend\PurchaseOrderController@approve')->where('id', '[0-9]+')->name('purchase_orders_approve');
+    Route::post('purchase_orders/{id}/reject', 'Backend\PurchaseOrderController@reject')->where('id', '[0-9]+')->name('purchase_orders_reject');
+    Route::post('purchase_orders/{id}/cancel', 'Backend\PurchaseOrderController@cancel')->where('id', '[0-9]+')->name('purchase_orders_cancel');
+    Route::post('purchase_orders/{id}/receive', 'Backend\PurchaseOrderController@receive')->where('id', '[0-9]+')->name('purchase_orders_receive');
+    Route::get('purchase_orders/{id}/pdf', 'Backend\PurchaseOrderController@pdf')->where('id', '[0-9]+')->name('purchase_orders_pdf');
+    // END ใบสั่งซื้อ (PO)
 
     // BEGIN eWallet
     Route::get('eWallet', 'Backend\eWalletController@index')->name('eWallet');

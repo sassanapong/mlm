@@ -645,6 +645,9 @@ class PublicRegisterService
         }
         Order_products_list::insert($rows);
 
+        // ตัดสต็อกสินค้า (บิลสมัครสร้างเป็นสถานะ 5) — ไม่ทำให้การสมัครล้ม
+        StockService::syncOrderSafe($order->id);
+
         $pv_promo = 0;
         foreach ($items as $line) {
             if (PositionService::isUpgradeProduct($line['name'] ?? '')) {

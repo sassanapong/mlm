@@ -512,7 +512,9 @@
                                 </div>
                             </div>
                             <div class="product-quantity-card">
-                                <div class="product-meta-label mb-2">{{ __('text.Quantity') }}</div>
+                                <div class="product-meta-label mb-2">{{ __('text.Quantity') }}
+                                    <span id="stock_left" class="ms-2" style="font-size:12px;"></span>
+                                </div>
                                 <div class="plusminus horiz">
                                     <button class="btnquantity"></button>
                                     <input type="number" name="productQty" id="qty" class="numQty" value="1" min="1">
@@ -526,7 +528,7 @@
             <div class="modal-footer justify-content-center">
                 {{-- <button type="button" class="btn btn-outline-dark rounded-pill text-center" data-bs-dismiss="modal"
                  style="padding-left: 52px;  padding-right: 52px;">{{ __('text.Cancel') }}</button> --}}
-                <button type="button" class="btn btn-p1 rounded-pill text-center" onclick="addcart()"
+                <button type="button" id="btn_addcart" class="btn btn-p1 rounded-pill text-center" onclick="addcart()"
                 style="padding-left: 52px;  padding-right: 52px;">{{ __('text.Confirm') }}</button>
             </div>
         </div>
@@ -579,8 +581,9 @@
 
             return '' +
                 '<div class="col-6 col-sm-4 col-md-3 col-xl-2 product-item" data-product-name="' + name + '">' +
-                    '<button type="button" class="premium-product-card w-100" onclick="view_detail(' + product.products_id + ');" aria-label="' + name + '" title="' + name + '">' +
-                        '<img src="' + product.image_url + '" alt="' + name + '" loading="lazy">' +
+                    '<button type="button" class="premium-product-card w-100" onclick="view_detail(' + product.products_id + ');" aria-label="' + name + '" title="' + name + '" style="position:relative;">' +
+                        '<img src="' + product.image_url + '" alt="' + name + '" loading="lazy"' + (product.out_of_stock ? ' style="opacity:.45;filter:grayscale(1);"' : '') + '>' +
+                        (product.out_of_stock ? '<span style="position:absolute;top:8px;left:8px;background:#dc2626;color:#fff;font-size:12px;border-radius:999px;padding:2px 10px;">สินค้าหมด</span>' : '') +
                     '</button>' +
                 '</div>';
         }).join('');
@@ -743,6 +746,20 @@
             $('#pv').html(data['product']['pv'] + ' PV');
             $('#product_id').val(product_id);
             $('#img').html('<img src="'+ url_asset + data['product']['img_url'] + data['product']['product_img'] +'" alt="'+ data['product']['product_name'] +'">');
+
+            // สต็อก (null = ไม่จำกัด)
+            var left = data['stock_left'];
+            $('#qty').removeAttr('max');
+            $('#btn_addcart').prop('disabled', false);
+            if (left === null || left === undefined) {
+                $('#stock_left').text('').css('color', '');
+            } else if (left <= 0) {
+                $('#stock_left').text('สินค้าหมด').css('color', '#dc2626');
+                $('#btn_addcart').prop('disabled', true);
+            } else {
+                $('#stock_left').text('(เหลือ ' + Number(left).toLocaleString() + ' ชิ้น)').css('color', left <= 5 ? '#d97706' : '#64748b');
+                $('#qty').attr('max', left);
+            }
             $('#ProductDetail').modal('show');
         })
         .fail(function() { console.log("error"); });
@@ -758,6 +775,11 @@
             data: { id: id, quantity: quantity },
         })
         .done(function(data) {
+            // เดิมแสดงสำเร็จเสมอแม้ระบบปฏิเสธ (สิทธิ์หมวด/จำนวน/สต็อกไม่พอ)
+            if (!data || data['status'] !== 'success') {
+                Swal.fire({ icon: 'warning', text: (data && data['ms']) ? data['ms'] : 'ไม่สามารถเพิ่มสินค้าลงตะกร้าได้' });
+                return;
+            }
             $('#ProductDetail').modal('hide');
             $('#count_cart').html(data['qty']);
             Swal.fire({

@@ -122,7 +122,7 @@
                                     <option selected disabled>==== เลือกสินค้า ====</option>
                                     @foreach ($matereials as $key => $val)
                                         <option value="{{ $val->id }}">{{ $key + 1 }} .
-                                            {{ $val->materials_name }}
+                                            {{ $val->sku_code ? $val->sku_code . ' - ' : '' }}{{ $val->materials_name }}
                                         </option>
                                     @endforeach
                                 </select>

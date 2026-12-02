@@ -172,8 +172,7 @@
                     </div>
                 </div>
 
-                <div class="col-span-12">
-                </div>
+                @include('backend.product._stock_items', ['prefix' => 'edit'])
 
                 <div class="col-span-6">
                     <div>

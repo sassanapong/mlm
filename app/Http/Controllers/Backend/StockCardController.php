@@ -117,7 +117,7 @@ class StockCardController extends Controller
 
             ->editColumn('materials_id_fk', function ($query) {
                 $materials = Matreials::where('id', $query->materials_id_fk)->first();
-                return $materials->materials_name;
+                return optional($materials)->materials_name ?? '-';
             })
             // ดึงข้อมูล amt_in
             ->editColumn('amt_in', function ($query) {
@@ -148,7 +148,7 @@ class StockCardController extends Controller
             // ดึงข้อมูล member จาก id
             ->editColumn('action_user', function ($query) {
                 $member = Member::where('id', $query->action_user)->select('name')->first();
-                return   $member['name'];
+                return optional($member)->name ?? 'ระบบ'; // action_user 0 = ตัด/คืนสต็อกอัตโนมัติ
             })
             // วันที่ หมดอายุ date_in_stock แปลงเป็น d-m-y
             ->editColumn('lot_expired_date', function ($query) {

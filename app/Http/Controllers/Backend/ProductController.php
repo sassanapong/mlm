@@ -14,6 +14,7 @@ use App\Product_Size;
 use App\ProductsUnit;
 use App\Matreials;
 use App\ProductMaterals;
+use App\Services\StockService;
 use DB;
 
 class ProductController extends Controller
@@ -90,6 +91,9 @@ class ProductController extends Controller
         $pro_size = Product_Size::all()->where('status', '=', '1');
         $pro_unit = ProductsUnit::all()->where('status', '=', '1')->where('lang_id', '=', '1');
         $materials = Matreials::where('status', 1)->get();
+        // สต็อก: จำนวนชุดที่ขายได้ (เฉพาะสินค้าที่เปิดตัดสต็อก) + รายการ SKU สำหรับ autocomplete
+        $stock_sets = StockService::availableSets(collect($product)->pluck('products_id')->all());
+        $stock_skus = DB::table('matreials')->whereNull('deleted_at')->whereNotNull('sku_code')->orderBy('sku_code')->get(['sku_code', 'materials_name']);
         // dd($product);
         $data = array(
             'Product' => $product,
@@ -97,6 +101,8 @@ class ProductController extends Controller
             'Product_size' => $pro_size,
             'Product_unit' => $pro_unit,
             'materials' => $materials,
+            'stock_sets' => $stock_sets,
+            'stock_skus' => $stock_skus,
             'cat' => $cat
         );
         return view('backend/product/product', $data);
@@ -214,6 +220,11 @@ class ProductController extends Controller
             $pro_img->image_default = '1';
             $pro_img->save();
 
+            // จัดการ Stock สินค้า (SKU ในชุด)
+            if ($request->has('stock_section')) {
+                StockService::saveProductComponents((int) $pro->id, (array) $request->input('stock_items', []), $request->boolean('stock_auto_deduct'));
+            }
+
             // foreach ($request->materials as $val) {
             //     if ($val['id'] != null) {
             //         $dataPrepare_materials = [
@@ -291,7 +302,7 @@ class ProductController extends Controller
             ->get();
 
 
-        return response()->json(['sql_product' => $sql_product, 'materials' => $materials], 200);
+        return response()->json(['sql_product' => $sql_product, 'materials' => $materials, 'stock' => StockService::productSummary((int) $id_pro)], 200);
     }
 
     /**
@@ -401,7 +412,10 @@ class ProductController extends Controller
         }
         $pro_img->image_default = '1';
         $pro_img->update();
-        $query_del_materials = ProductMaterals::where('product_id', $pro->id)->delete();
+        // จัดการ Stock สินค้า (SKU ในชุด) — sync เฉพาะเมื่อฟอร์มส่งส่วนนี้มา (เดิมลบ product_materals ทิ้งทุกครั้งที่บันทึก)
+        if ($request->has('stock_section')) {
+            StockService::saveProductComponents((int) $pro->id, (array) $request->input('stock_items', []), $request->boolean('stock_auto_deduct'));
+        }
 
 
 
@@ -482,6 +496,25 @@ class ProductController extends Controller
         }
 
         return back();
+    }
+
+    /** ค้นหา SKU จากรหัส (ใช้ในส่วนจัดการ Stock ของฟอร์มสินค้า) */
+    public function stock_item_lookup(Request $request)
+    {
+        $item = DB::table('matreials')->whereNull('deleted_at')->where('sku_code', trim((string) $request->code))->first();
+        if (!$item) {
+            return response()->json(['found' => false]);
+        }
+        $onHand = StockService::onHand([$item->id])[$item->id];
+        return response()->json([
+            'found' => true,
+            'name' => $item->materials_name,
+            'barcode' => $item->barcode,
+            'unit_name' => $item->unit_name,
+            'alert_qty' => (int) $item->alert_qty,
+            'on_hand' => $onHand,
+            'state' => StockService::state($onHand, (int) $item->alert_qty),
+        ]);
     }
 
     public function get_slide_product(Request $request)

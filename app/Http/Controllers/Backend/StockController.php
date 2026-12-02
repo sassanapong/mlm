@@ -70,7 +70,7 @@ class StockController extends Controller
 
             ->editColumn('materials_id_fk', function ($query) {
                 $materials = Matreials::where('id', $query->materials_id_fk)->first();
-                return $materials->materials_name;
+                return optional($materials)->materials_name ?? '-';
             })
 
 

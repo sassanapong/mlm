@@ -26,7 +26,7 @@
         
             <hr>
             {{-- BRGIN  ผู้แนะนำ --}}
-            @if(Auth::guard('admin')->user()->id == 8 || Auth::guard('admin')->user()->id == 9)
+            @if(\App\Services\AdminPermission::can('cs.edit_upline'))
             <form id="upline" method="post">
                 @csrf
             <div class="grid grid-cols-12 gap-4 mt-5">

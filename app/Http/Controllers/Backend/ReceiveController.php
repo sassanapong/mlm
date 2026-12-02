@@ -74,14 +74,14 @@ class ReceiveController extends Controller
             // ดึงข้อมูลสามขา branch จาก branch_id_fk
             ->editColumn('branch_id_fk', function ($query) {
                 $branch =  Branch::select('b_code', 'b_name')->where('id', $query->branch_id_fk)->first();
-                $text_branch =   $branch['b_code'] . ":" . $branch['b_name'];
+                $text_branch =   $branch ? $branch['b_code'] . ":" . $branch['b_name'] : '-';
                 return  $text_branch;
             })
 
 
             ->editColumn('materials_id_fk', function ($query) {
                 $materials = Matreials::where('id', $query->materials_id_fk)->first();
-                return $materials->materials_name;
+                return optional($materials)->materials_name ?? '-';
             })
             // // ดึงข้อมูล หน่วยนับของสินค้า
             // ->editColumn('amt', function ($query) {
@@ -102,7 +102,7 @@ class ReceiveController extends Controller
             // ดึงข้อมูล คลังที่จัดเก็บ
             ->editColumn('warehouse_id_fk', function ($query) {
                 $warehouse = Warehouse::select('w_code', 'w_name')->where('id', $query->warehouse_id_fk)->first();
-                $text_warehouse =   $warehouse['w_code'] . ":" . $warehouse['w_name'];
+                $text_warehouse =   $warehouse ? $warehouse['w_code'] . ":" . $warehouse['w_name'] : '-';
                 return   $text_warehouse;
             })
 
@@ -115,7 +115,7 @@ class ReceiveController extends Controller
             // ดึงข้อมูล member จาก id
             ->editColumn('action_user', function ($query) {
                 $member = Member::where('id', $query->action_user)->select('name')->first();
-                return   $member['name'];
+                return optional($member)->name ?? 'ระบบ'; // action_user 0 = ตัด/คืนสต็อกอัตโนมัติ
             })
             ->make(true);
     }
@@ -206,7 +206,7 @@ class ReceiveController extends Controller
                 'amt' => $request->amt,
                 'product_unit_id_fk' => $request->product_unit_id_fk,
                 'date_in_stock' => date('Y-m-d'),
-                's_maker' => Auth::guard('member')->user()->id,
+                's_maker' => Auth::guard('admin')->user()->id,
                 'business_location_id_fk' => 1,
             ];
 
@@ -219,7 +219,7 @@ class ReceiveController extends Controller
                 'amt' => $request->amt,
                 'product_unit_id_fk' => $request->product_unit_id_fk,
                 'action_date' => date('Y-m-d'),
-                'action_user' => Auth::guard('member')->user()->id,
+                'action_user' => Auth::guard('admin')->user()->id,
                 'business_location_id_fk' => 1,
                 'doc_no' => $request->doc_no,
                 'doc_date' => $request->doc_date,

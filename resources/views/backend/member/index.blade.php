@@ -127,6 +127,20 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="col-span-12">
+                            <span class="text-danger admin_role_id_err _err"></span>
+                            <div class="form-inline">
+                                <label for="" class="mr-2 ">สิทธิ์การใช้งาน : </label>
+                                <select name="admin_role_id" class="w-48 form-select box  sm:mt-0">
+                                    <option value="">— ไม่มีสิทธิ์ (เข้าได้แค่ Dashboard) —</option>
+                                    @foreach (\App\Models\AdminRole::orderBy('id')->get() as $adminRole)
+                                        @if (!$adminRole->is_super || \App\Services\AdminPermission::isSuper())
+                                            <option value="{{ $adminRole->id }}">{{ $adminRole->name }}</option>
+                                        @endif
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div> <!-- END: Modal Body -->
                     <!-- BEGIN: Modal Footer -->
                     <div class="modal-footer">

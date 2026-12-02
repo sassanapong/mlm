@@ -39,6 +39,40 @@
             text-align: right;
             padding-top: 0.75em;
         }
+
+        /* BEGIN จัดการ Stock สินค้า */
+        .stock-box { border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; padding: 14px; }
+        .stock-box__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .stock-box__title { display: flex; align-items: center; font-weight: 600; }
+        .stock-box__auto { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;
+            background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 4px 10px; }
+        .stock-box__hint { font-size: 12px; color: #64748b; margin: 6px 0 10px; }
+        .stock-row { display: grid; grid-template-columns: 1.1fr 2fr 1.4fr auto; gap: 6px; align-items: end;
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; margin-bottom: 6px; }
+        .stock-row .line2 { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr; gap: 6px; align-items: end; }
+        .stock-row label { display: block; font-size: 11px; color: #64748b; margin-bottom: 2px; }
+        .stock-row .form-control { padding: 4px 8px; font-size: 13px; }
+        .stock-onhand { display: flex; align-items: center; justify-content: center; height: 31px; border-radius: 6px;
+            font-weight: 600; font-size: 13px; background: #f1f5f9; }
+        .stock-onhand.ok { background: #dcfce7; color: #166534; }
+        .stock-onhand.low { background: #fef9c3; color: #854d0e; }
+        .stock-onhand.out { background: #fee2e2; color: #991b1b; }
+        .stock-onhand.new { background: #f1f5f9; color: #64748b; font-weight: 400; font-size: 11px; }
+        .stock-box__summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+            border-top: 1px solid #e2e8f0; padding-top: 10px; }
+        .stock-stat { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; text-align: center; padding: 8px; }
+        .stock-stat__num { font-size: 20px; font-weight: 700; line-height: 1.2; }
+        .stock-stat__label { font-size: 11px; color: #64748b; }
+        .stock-box__foot { font-size: 11px; color: #64748b; margin-top: 8px; }
+        .stock-badge { display: inline-block; font-size: 11px; border-radius: 999px; padding: 1px 8px; margin-top: 2px; }
+        .stock-badge.ok { background: #dcfce7; color: #166534; }
+        .stock-badge.low { background: #fef9c3; color: #854d0e; }
+        .stock-badge.out { background: #fee2e2; color: #991b1b; }
+        @media (max-width: 640px) {
+            .stock-row { grid-template-columns: 1fr 1fr; }
+            .stock-row .line2 { grid-template-columns: 1fr 1fr; }
+        }
+        /* END จัดการ Stock สินค้า */
     </style>
 @endsection
 
@@ -106,6 +140,12 @@
                                             </td>
                                             <td style="text-align:center;">
                                                 <p> {{ isset($value) ? $value->product_name : '' }}</p>
+                                                @if (isset($stock_sets[$value->products_id]))
+                                                    @php $sets = $stock_sets[$value->products_id]; @endphp
+                                                    <span class="stock-badge {{ $sets <= 0 ? 'out' : ($sets <= 5 ? 'low' : 'ok') }}">
+                                                        {{ $sets <= 0 ? 'สินค้าหมด' : 'สต็อก ' . number_format($sets) . ' ชุด' }}
+                                                    </span>
+                                                @endif
                                             </td>
 
                                                 <td style="text-align:center;">
@@ -359,6 +399,8 @@
                     </div>
  
 
+                    @include('backend.product._stock_items', ['prefix' => 'add'])
+
                     <div class="col-span-12">
                         <div class="box_materials">
 
@@ -429,6 +471,12 @@
 
 
     @include('backend.product.product_edit')
+
+    <datalist id="stock_sku_list">
+        @foreach ($stock_skus as $sku)
+            <option value="{{ $sku->sku_code }}">{{ $sku->materials_name }}</option>
+        @endforeach
+    </datalist>
 @endsection
 
 @section('script')
@@ -486,8 +534,119 @@
 });
 
 
+        /* ================= BEGIN จัดการ Stock สินค้า ================= */
+        var stockRowSeq = 0;
+
+        function stockBox(prefix) {
+            return $('#stock_box_' + prefix);
+        }
+
+        function stockAddRow(prefix, d) {
+            d = d || {};
+            var i = stockRowSeq++;
+            var n = 'stock_items[' + i + ']';
+            var $row = $(
+                '<div class="stock-row">' +
+                    '<div><label>รหัส SKU</label><input type="text" class="form-control s-code" list="stock_sku_list" maxlength="50" placeholder="เช่น MDK001"></div>' +
+                    '<div><label>ชื่อสินค้าย่อย</label><input type="text" class="form-control s-name" maxlength="255" placeholder="เช่น กาแฟภีม 39in1"></div>' +
+                    '<div><label>Barcode</label><input type="text" class="form-control s-barcode" maxlength="100" placeholder="885..."></div>' +
+                    '<div><button type="button" class="btn btn-sm btn-outline-danger s-del" title="ลบแถว">&times;</button></div>' +
+                    '<div class="line2">' +
+                        '<div><label>จำนวนต่อชุด</label><input type="number" min="1" step="1" class="form-control s-qty" value="1"></div>' +
+                        '<div><label>หน่วย</label><input type="text" class="form-control s-unit" maxlength="50" placeholder="ห่อ"></div>' +
+                        '<div><label>แจ้งเตือนเมื่อเหลือ ≤</label><input type="number" min="0" step="1" class="form-control s-alert" value="5"></div>' +
+                        '<div><label>คงเหลือ (SKU)</label><div class="stock-onhand new">SKU ใหม่</div></div>' +
+                    '</div>' +
+                '</div>');
+
+            $row.find('.s-code').attr('name', n + '[sku_code]').val(d.sku_code || '');
+            $row.find('.s-name').attr('name', n + '[name]').val(d.name || '');
+            $row.find('.s-barcode').attr('name', n + '[barcode]').val(d.barcode || '');
+            $row.find('.s-qty').attr('name', n + '[qty]').val(d.qty || 1);
+            $row.find('.s-unit').attr('name', n + '[unit_name]').val(d.unit_name || '');
+            $row.find('.s-alert').attr('name', n + '[alert_qty]').val(d.alert_qty !== undefined ? d.alert_qty : 5);
+            if (d.on_hand !== undefined) {
+                stockSetOnHand($row, d.on_hand, d.state);
+            }
+            stockBox(prefix).find('.stock-rows').append($row);
+            stockRecalc(prefix);
+            return $row;
+        }
+
+        function stockSetOnHand($row, onHand, state) {
+            var $b = $row.find('.stock-onhand');
+            $row.data('onhand', onHand);
+            if (onHand === null || onHand === undefined) {
+                $b.attr('class', 'stock-onhand new').text('SKU ใหม่');
+                return;
+            }
+            $b.attr('class', 'stock-onhand ' + (state || 'ok')).text(Number(onHand).toLocaleString());
+        }
+
+        function stockRecalc(prefix) {
+            var $box = stockBox(prefix), sets = null, low = 0, out = 0;
+            $box.find('.stock-row').each(function() {
+                var $r = $(this), onHand = $r.data('onhand'), qty = parseInt($r.find('.s-qty').val(), 10) || 0;
+                var alertQty = parseInt($r.find('.s-alert').val(), 10) || 0;
+                if (onHand === undefined || onHand === null || qty <= 0) {
+                    if (qty > 0 && ($r.find('.s-code').val() || $r.find('.s-name').val())) sets = 0; // SKU ใหม่ ยังไม่มีสต็อก
+                    return;
+                }
+                var state = onHand <= 0 ? 'out' : (onHand <= alertQty ? 'low' : 'ok');
+                stockSetOnHand($r, onHand, state);
+                if (state === 'out') out++;
+                if (state === 'low') low++;
+                var s = Math.floor(Math.max(0, onHand) / qty);
+                sets = sets === null ? s : Math.min(sets, s);
+            });
+            $box.find('.stock-sets').text(sets === null ? '-' : sets.toLocaleString());
+            $box.find('.stock-low').text(low);
+            $box.find('.stock-out').text(out);
+        }
+
+        function stockReset(prefix, stock) {
+            var $box = stockBox(prefix);
+            $box.find('.stock-rows').empty();
+            stock = stock || { auto_deduct: false, items: [] };
+            $box.find('.stock-auto').prop('checked', !!stock.auto_deduct);
+            (stock.items || []).forEach(function(it) { stockAddRow(prefix, it); });
+            if (!(stock.items || []).length) stockAddRow(prefix);
+            stockRecalc(prefix);
+            $box.find('.stock-section-flag').prop('disabled', false);
+        }
+
+        $(document).on('click', '.stock-add-row', function() {
+            stockAddRow($(this).closest('.stock-box').data('prefix'));
+        });
+        $(document).on('click', '.stock-row .s-del', function() {
+            var prefix = $(this).closest('.stock-box').data('prefix');
+            $(this).closest('.stock-row').remove();
+            stockRecalc(prefix);
+        });
+        $(document).on('input', '.stock-row .s-qty, .stock-row .s-alert', function() {
+            stockRecalc($(this).closest('.stock-box').data('prefix'));
+        });
+        // ใส่รหัส SKU ที่มีอยู่แล้ว → ดึงชื่อ/บาร์โค้ด/คงเหลือมาให้
+        $(document).on('change', '.stock-row .s-code', function() {
+            var $row = $(this).closest('.stock-row'), prefix = $(this).closest('.stock-box').data('prefix');
+            var code = $.trim($(this).val());
+            if (!code) { stockSetOnHand($row, null); stockRecalc(prefix); return; }
+            $.get('{{ route('product_stock_item_lookup') }}', { code: code }, function(res) {
+                if (!res.found) { stockSetOnHand($row, null); stockRecalc(prefix); return; }
+                $row.find('.s-name').val(res.name || '');
+                if (res.barcode) $row.find('.s-barcode').val(res.barcode);
+                if (res.unit_name) $row.find('.s-unit').val(res.unit_name);
+                $row.find('.s-alert').val(res.alert_qty);
+                stockSetOnHand($row, res.on_hand, res.state);
+                stockRecalc(prefix);
+            });
+        });
+        $(function() { stockReset('add'); });
+        /* ================= END จัดการ Stock สินค้า ================= */
+
         function product_add() {
             $('#product-upload').attr('action', "{!! route('product/store') !!}");
+            stockReset('add');
             $('#submit').text('Save');
             // $('#add_product').modal('show');
         }
@@ -496,6 +655,9 @@
 
             $(`input[name="id"]`).val(id);
             $('#product-edit').attr('action', "{!! route('product/edit') !!}");
+            // ยังไม่ส่งส่วน Stock จนกว่าจะโหลดข้อมูลของสินค้านี้เสร็จ
+            stockBox('edit').find('.stock-section-flag').prop('disabled', true);
+            stockBox('edit').find('.stock-rows').empty();
             $.ajax({
                 type: 'GET',
                 url: '{{ route('product/edit_data') }}',
@@ -531,7 +693,8 @@
                     // clear ค่า input file (ป้องกันติดไฟล์เก่า)
                     $('#product_img_update').val('');
                     // append_detail_materals(data.materials);
- 
+                    stockReset('edit', data.stock);
+
                 }
             });
             $('#submit').text('Save');

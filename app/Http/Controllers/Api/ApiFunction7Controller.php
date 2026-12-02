@@ -407,6 +407,9 @@ class ApiFunction7Controller extends Controller
                     ->where('id', $insert_db_orders->id)
                     ->update(['order_status_id_fk' => 5]);
 
+                // ตัดสต็อกสินค้า — ไม่ทำให้การสั่งซื้อล้ม
+                \App\Services\StockService::syncOrderSafe($insert_db_orders->id);
+
                 DB::commit();
                 return response()->json([
                     'status' => 'success',

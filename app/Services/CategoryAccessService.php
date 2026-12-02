@@ -126,6 +126,12 @@ class CategoryAccessService
             return null;
         }
 
+        // สต็อกสินค้า (เฉพาะสินค้าที่เปิดตัดสต็อกอัตโนมัติ) — ตรวจทุกจุดที่เรียก validateItems: เพิ่มตะกร้า/แก้จำนวน/ยืนยัน/ชำระเงิน
+        $stock_error = StockService::validateItems($items);
+        if ($stock_error) {
+            return $stock_error;
+        }
+
         $restricted = self::restrictedCategories();
         if ($restricted->isEmpty()) {
             return null;
