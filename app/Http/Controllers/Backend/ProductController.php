@@ -171,6 +171,8 @@ class ProductController extends Controller
             $pro->size_id = $request->select_size;
             $pro->product_voucher = '';
             $pro->status = $request->status;
+            $pro->promo_type = \App\Support\PositionService::promoConfig($request->promo_type) ? $request->promo_type : null;
+            $pro->hold_days = $pro->promo_type && (int) $request->hold_days > 0 ? (int) $request->hold_days : null;
 
 
 
@@ -255,6 +257,8 @@ class ProductController extends Controller
                 'products.unit_id',
                 'products.size_id',
                 'products.status',
+                'products.promo_type',
+                'products.hold_days',
                 'products_details.product_name',
                 'products_details.title',
                 'products_details.descriptions',
@@ -360,6 +364,8 @@ class ProductController extends Controller
         $pro->product_voucher = '';
         $pro->status = $request->status_update;
         $pro->wallet = $request->eWallet_update;
+        $pro->promo_type = \App\Support\PositionService::promoConfig($request->promo_type_update) ? $request->promo_type_update : null;
+        $pro->hold_days = $pro->promo_type && (int) $request->hold_days_update > 0 ? (int) $request->hold_days_update : null;
 
         $pro->update();
 

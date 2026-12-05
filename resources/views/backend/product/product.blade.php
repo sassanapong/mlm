@@ -277,6 +277,23 @@
                     </div>
                     <div class="col-span-4">
                         <div>
+                            <label class="form-label">ชนิดโปรโมชั่น :</label>
+                            <select class="rounded" name="promo_type" id="promo_type"
+                                style="width:100%; padding: 4px; font-size:14px;">
+                                <option value="" selected>สินค้าปกติ</option>
+                                <option value="star_upgrade">โปรอัพ STAR</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-span-4">
+                        <div>
+                            <label class="form-label">ระยะถือสิทธิ์ (วัน) :</label>
+                            <input name="hold_days" id="hold_days" type="number" min="1" placeholder="เฉพาะโปร (ผู้ซื้อ STAR ขึ้นไป)"
+                                class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-span-4">
+                        <div>
                             <label for="regular-form-1" class="form-label">ค่าขนส่ง <span style="color: red">*</span> :
                                 <span class="text-danger name_err _err"></span>
                             </label>
@@ -520,6 +537,8 @@
                     $('#select_product_lang_update').val(result['lang_id'])
                     $('#status_update').val(result['status'])
                     $('#eWallet_update').val(result['wallet'])
+                    $('#promo_type_update').val(result['promo_type'] || '')
+                    $('#hold_days_update').val(result['hold_days'] || '')
                     
                     $('#status_shipping_update').val(result['status_shipping']) 
                      var baseUrl = "{{ asset('') }}";  

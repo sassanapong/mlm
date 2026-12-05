@@ -65,7 +65,36 @@ class JPController extends Controller
         $pv_to_price = 1 * $rate / 100;
         $data = ['pv_to_price' => $pv_to_price, 'rs' => $data, 'rate' => $rate];
 
-        return view('frontend/jp-clarify', compact('data'));
+        // สิทธิ์โปรที่ซื้อเก็บไว้ (โปรอัพ STAR) ที่ยังไม่หมดอายุ
+        $promo_rights = \App\Services\PromoRightService::activeRights(Auth::guard('c_user')->user()->user_name);
+
+        return view('frontend/jp-clarify', compact('data', 'promo_rights'));
+    }
+
+    // ตรวจรหัสลูกทีมที่จะรับสิทธิ์โปร (ยังไม่ตัดสิทธิ์)
+    public function checkcustomer_promo_right(Request $rs)
+    {
+        return \App\Services\PromoRightService::checkRecipient(
+            Auth::guard('c_user')->user()->user_name,
+            (int) $rs->right_id,
+            $rs->user_name_target
+        );
+    }
+
+    // ใช้สิทธิ์โปรกับรหัสลูกทีม
+    public function use_promo_right(Request $rs)
+    {
+        $result = \App\Services\PromoRightService::useRight(
+            Auth::guard('c_user')->user()->user_name,
+            (int) $rs->right_id,
+            $rs->input_user_name_target
+        );
+
+        if ($result['status'] === 'success') {
+            return redirect('jp_clarify')->withSuccess($result['message']);
+        }
+
+        return redirect('jp_clarify')->withError($result['message']);
     }
 
 

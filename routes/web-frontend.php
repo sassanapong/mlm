@@ -207,6 +207,11 @@ Route::get('jangpv_datatable', 'Frontend\JPController@datatable')->name('jangpv_
 
 Route::get('checkcustomer_upline_upgrad', 'Frontend\JPController@checkcustomer_upline_upgrad')->name('checkcustomer_upline_upgrad');
 
+// สิทธิ์โปรอัพ STAR (ซื้อโฮเก็บไว้ แล้วใช้ให้ลูกทีมสายตรง)
+Route::get('checkcustomer_promo_right', 'Frontend\JPController@checkcustomer_promo_right')->name('checkcustomer_promo_right');
+Route::post('use_promo_right', 'Frontend\JPController@use_promo_right')->name('use_promo_right')
+  ->middleware('prevent-repeated-clicks');
+
 
 
 // END หน้า JP

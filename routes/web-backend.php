@@ -240,6 +240,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('log_uplavel', 'Backend\LogUplavelController@index')->name('log_uplavel');
     Route::get('log_uplavel_report_datable', 'Backend\LogUplavelController@log_uplavel_report_datable')->name('log_uplavel_report_datable');
 
+    Route::get('report_promo_rights', 'Backend\\PromoRightReportController@index')->name('report_promo_rights');
+    Route::get('report_promo_rights_datable', 'Backend\\PromoRightReportController@datable')->name('report_promo_rights_datable');
     Route::get('report_xvvip', 'Backend\ReportXvvipController@index')->name('report_xvvip');
     Route::get('report_xvvip_report_datable', 'Backend\ReportXvvipController@report_xvvip_report_datable')->name('report_xvvip_report_datable');
 

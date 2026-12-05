@@ -49,6 +49,7 @@ class PublicRegisterService
             ->select(
                 'products.id as products_id',
                 'products.category_id',
+                'products.promo_type',
                 'products_details.product_name',
                 'products_details.descriptions',
                 'products_images.img_url',
@@ -108,12 +109,15 @@ class PublicRegisterService
             $p = $allowed[$id];
             $line_price = (float) $p->member_price * $qty;
             // สินค้าโปรโมชั่น $ : PV ไม่เก็บสะสม (ไม่เข้า pv_total) ใช้จ่ายโบนัสทันทีเท่านั้น (pv_promo)
-            $is_promo = PositionService::isUpgradeProduct($p->product_name);
+            // (รวมโปรอัพ STAR ที่ตั้ง promo_type: ได้ผลทันทีตอนสมัคร ไม่มีโฮ)
+            $promo_type = PositionService::promoConfig($p->promo_type ?? null) ? $p->promo_type : null;
+            $is_promo = PositionService::isUpgradeProduct($p->product_name) || $promo_type !== null;
             $line_pv = (float) $p->pv * $qty;
 
             $lines[] = [
                 'id' => $id,
                 'name' => $p->product_name,
+                'promo_type' => $promo_type,
                 'qty' => $qty,
                 'price' => (float) $p->member_price,
                 'pv' => (float) $p->pv,
@@ -152,7 +156,8 @@ class PublicRegisterService
                 $promo_qty += $line['qty'];
             }
         }
-        $error = $promo_qty > 1 ? 'สินค้าโปรโมชั่น $ ซื้อได้ไม่เกิน 1 ชิ้นต่อบิล' : null;
+        // นับรวมโปร $ และโปรอัพ STAR ด้วยกัน: ซื้อโปรได้ไม่เกิน 1 ชิ้นต่อบิล (จึงซื้อโปร $ กับโปร STAR ในบิลเดียวกันไม่ได้)
+        $error = $promo_qty > 1 ? 'สินค้าโปรโมชั่นซื้อได้ไม่เกิน 1 ชิ้นต่อบิล' : null;
 
         return [
             'error' => $error,
@@ -164,8 +169,33 @@ class PublicRegisterService
             'pv_promo' => round($pv_promo, 2),
             'shipping' => (float) $shipping,
             'total_price' => round($sum_price + $shipping, 2),
-            'position' => PositionService::fromRegisterBillWithProduct($pv_total, $has_upgrade),
+            'position' => PositionService::fromRegisterBillWithProduct($pv_total, $has_upgrade, self::upgradeTarget($lines)),
         ];
+    }
+
+    /*
+    | แถวสินค้านี้เป็นโปรอัพตำแหน่งทันทีหรือไม่: โปร $ (ชื่อขึ้นต้น $) หรือสินค้าที่ตั้ง promo_type
+    | (แถวจาก itemList() เก็บค่า promo_type ไว้ตอน quote จึงไม่ต้องดึงจากฐานข้อมูลซ้ำ)
+    */
+    private static function isPromoLine($line)
+    {
+        return PositionService::isUpgradeProduct($line['name'] ?? '')
+            || PositionService::promoConfig($line['promo_type'] ?? null) !== null;
+    }
+
+    /*
+    | ตำแหน่งที่บิลนี้อัพให้ทันที: STAR (โปร promo_type) ถ้ามี ไม่งั้น null = ใช้ VVIP ตามโปร $
+    */
+    private static function upgradeTarget(array $lines)
+    {
+        foreach ($lines as $line) {
+            $config = PositionService::promoConfig($line['promo_type'] ?? null);
+            if ($config) {
+                return $config['target'];
+            }
+        }
+
+        return null;
     }
 
     /*
@@ -174,7 +204,7 @@ class PublicRegisterService
     private static function hasUpgradeProduct(array $lines)
     {
         foreach ($lines as $line) {
-            if (PositionService::isUpgradeProduct($line['name'] ?? '')) {
+            if (self::isPromoLine($line)) {
                 return true;
             }
         }
@@ -292,7 +322,7 @@ class PublicRegisterService
             $items = $app->itemList();
             $pv_register = (float) $app->pv_total;
             $has_upgrade = self::hasUpgradeProduct((array) $items);
-            $position = PositionService::fromRegisterBillWithProduct($pv_register, $has_upgrade);
+            $position = PositionService::fromRegisterBillWithProduct($pv_register, $has_upgrade, self::upgradeTarget((array) $items));
 
             if (Customers::where('id_card', $app->id_card)->exists()) {
                 DB::rollBack();
@@ -354,7 +384,7 @@ class PublicRegisterService
             // PV สินค้าโปร $ ไม่อยู่ใน pv_total ของบิล แต่ต้องนับเข้า PV สะสม (pv_upgrad / pv_all) ของสมาชิกใหม่
             $pv_promo_accum = 0;
             foreach ((array) $items as $line) {
-                if (PositionService::isUpgradeProduct($line['name'] ?? '')) {
+                if (self::isPromoLine($line)) {
                     $pv_promo_accum += (float) ($line['total_pv'] ?? 0);
                 }
             }
@@ -422,7 +452,7 @@ class PublicRegisterService
             // โบนัสแนะนำ = PV สะสมปกติ + PV ของสินค้า $ (ใช้จ่ายโบนัสทันทีเท่านั้น ไม่เก็บสะสม)
             $pv_promo = 0;
             foreach ((array) $items as $line) {
-                if (PositionService::isUpgradeProduct($line['name'] ?? '')) {
+                if (self::isPromoLine($line)) {
                     $pv_promo += (float) ($line['total_pv'] ?? 0);
                 }
             }
@@ -653,7 +683,7 @@ class PublicRegisterService
 
         $pv_promo = 0;
         foreach ($items as $line) {
-            if (PositionService::isUpgradeProduct($line['name'] ?? '')) {
+            if (self::isPromoLine($line)) {
                 $pv_promo += (float) ($line['total_pv'] ?? 0);
             }
         }

@@ -400,6 +400,12 @@ class OrderController extends Controller
                 return ['status' => 'fail', 'ms' => $category_error];
             }
 
+            // โปรอัพ STAR (products.promo_type): ตำแหน่งผู้ซื้อ / ห้ามปนสินค้าอื่น / ซื้อ 1 ครั้ง (MB-VVIP) (เช็คซ้ำตอนยืนยันซื้อที่ ConfirmCartController)
+            $promo_error = \App\Services\PromoRightService::checkItems(Auth::guard('c_user')->user(), $items);
+            if ($promo_error) {
+                return ['status' => 'fail', 'ms' => $promo_error];
+            }
+
             // โปรสินค้า $ : ซื้อได้ท่านละ 1 ชิ้น และ 1 ครั้งเท่านั้น (เช็คซ้ำตอนยืนยันซื้อที่ ConfirmCartController)
             if (strpos((string) $product->product_name, '$') === 0) {
                 if ($items[$product->products_id] > 1) {

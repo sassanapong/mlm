@@ -116,6 +116,24 @@
                         </div>
                     </div>
 
+                    <div class="col-span-4">
+                        <div>
+                            <label class="form-label">ชนิดโปรโมชั่น :</label>
+                            <select class="rounded" name="promo_type_update" id="promo_type_update"
+                                style="width:100%; padding: 4px; font-size:14px;">
+                                <option value="" selected>สินค้าปกติ</option>
+                                <option value="star_upgrade">โปรอัพ STAR</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-span-4">
+                        <div>
+                            <label class="form-label">ระยะถือสิทธิ์ (วัน) :</label>
+                            <input name="hold_days_update" id="hold_days_update" type="number" min="1"
+                                placeholder="เฉพาะโปร (ผู้ซื้อ STAR ขึ้นไป)" class="form-control">
+                        </div>
+                    </div>
+
                 <div class="col-span-6">
                     <div>
                         <label for="regular-form-1" class="form-label">ค่าขนส่ง :

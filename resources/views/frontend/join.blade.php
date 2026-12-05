@@ -375,6 +375,8 @@
                                     <div class="price">{{ number_format($p->member_price, 2) }} ฿</div>
                                     @if (\App\Support\PositionService::isUpgradeProduct($p->product_name))
                                         <div class="pv">{{ number_format($p->pv, 2) }} PV <span class="text-danger">(อัพ VVIP ทันที)</span></div>
+                                    @elseif (\App\Support\PositionService::promoConfig($p->promo_type ?? null))
+                                        <div class="pv">{{ number_format($p->pv, 2) }} PV <span class="text-danger">(อัพ {{ \App\Support\PositionService::promoConfig($p->promo_type)['target'] }} ทันที)</span></div>
                                     @else
                                         <div class="pv">{{ number_format($p->pv, 2) }} PV</div>
                                     @endif

@@ -226,7 +226,8 @@ class PositionService
         return strpos(ltrim((string) $productName), self::UPGRADE_PRODUCT_PREFIX) === 0;
     }
 
-    public static function fromRegisterBillWithProduct($pv, $hasUpgradeProduct)
+    // $target = ตำแหน่งที่โปรอัพให้ (โปร promo_type เช่น STAR) ว่าง = VVIP ตามโปร $
+    public static function fromRegisterBillWithProduct($pv, $hasUpgradeProduct, $target = null)
     {
         $position = self::fromRegisterBill($pv);
 
@@ -235,11 +236,101 @@ class PositionService
         }
 
         // สมัครใหม่พร้อมสินค้า $ ได้ VVIP เสมอ (ถ้าบิลนี้ได้ตำแหน่งนอกบันไดจากโปรอยู่แล้ว ไม่ลดลง)
-        if (self::rank($position) === null) {
+        // โปร promo_type ได้ตำแหน่ง $target (เช่น STAR) แทน
+        if (self::rank($position) === null && !$target) {
             return $position;
         }
 
-        return self::UPGRADE_PRODUCT_POSITION;
+        return $target ?: self::UPGRADE_PRODUCT_POSITION;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | โปรอัพ STAR (ระบุที่ products.promo_type ไม่ผูกกับชื่อสินค้า)
+    |--------------------------------------------------------------------------
+    |
+    | ช่องทางซื้อ:
+    |   สมัครผ่าน /join              -> ได้ผลทันที (อัพ target + จ่าย Fast) ไม่มีโฮ
+    |   ในระบบ + ตำแหน่ง immediate_codes -> ได้ผลทันที ซื้อได้ 1 ครั้งต่อรหัส
+    |   ในระบบ + ตำแหน่ง hold_codes      -> บังคับโฮ ได้สิทธิ์ (promo_rights) เก็บไว้ใช้ให้ลูกทีม
+    |   ตำแหน่งอื่น (เช่น MC)            -> ซื้อในระบบไม่ได้
+    |
+    | recipient_codes = ตำแหน่งของลูกทีมที่รับสิทธิ์ได้ (ใช้ตอนแจงสิทธิ์ ระยะ 2)
+    | ห้ามซื้อรวมกับสินค้าอื่นในบิลเดียว / PV ของสินค้าไม่สะสม (จ่าย Fast ตอนได้ผลเท่านั้น)
+    |
+    | *** hold_codes ต้องตรงกับรหัสตำแหน่งจริงที่ถือเป็น "STAR ขึ้นไป" ใน dataset_qualification ***
+    |
+    */
+    const PROMO_STAR = 'star_upgrade';
+
+    const PROMO_TYPES = [
+        'star_upgrade' => [
+            'target' => 'STAR',
+            'immediate_codes' => ['MB', 'MO', 'VIP', 'VVIP'],
+            'hold_codes' => ['STAR', 'MDK_STAR', 'XVVIP', 'SVVIP', 'MG', 'MR', 'ME', 'MD'],
+            'recipient_codes' => ['MB', 'MO', 'VIP', 'VVIP'],
+            'once_per_user' => true,
+        ],
+    ];
+
+    // ตั้งค่าของชนิดโปร (null = ไม่ใช่โปรที่รู้จัก)
+    public static function promoConfig($promoType)
+    {
+        return self::PROMO_TYPES[(string) $promoType] ?? null;
+    }
+
+    // promo_type ของสินค้า (null = สินค้าปกติ)
+    public static function productPromoType($productId)
+    {
+        $type = \Illuminate\Support\Facades\DB::table('products')
+            ->where('id', $productId)
+            ->value('promo_type');
+
+        return self::promoConfig($type) ? $type : null;
+    }
+
+    // promo_type ของสินค้าหลายตัว [product_id => promo_type] เฉพาะที่เป็นโปร
+    public static function promoTypesOf(array $productIds)
+    {
+        if (!$productIds) {
+            return [];
+        }
+
+        $rows = \Illuminate\Support\Facades\DB::table('products')
+            ->whereIn('id', $productIds)
+            ->whereNotNull('promo_type')
+            ->pluck('promo_type', 'id');
+
+        $result = [];
+        foreach ($rows as $id => $type) {
+            if (self::promoConfig($type)) {
+                $result[$id] = $type;
+            }
+        }
+
+        return $result;
+    }
+
+    /*
+    | โหมดการซื้อในระบบของตำแหน่งนี้: 'immediate' | 'hold' | null (ซื้อไม่ได้)
+    */
+    public static function promoBuyMode($promoType, $position)
+    {
+        $config = self::promoConfig($promoType);
+        if (!$config) {
+            return null;
+        }
+
+        $position = self::normalize($position);
+
+        if (in_array($position, $config['immediate_codes'], true)) {
+            return 'immediate';
+        }
+        if (in_array($position, $config['hold_codes'], true)) {
+            return 'hold';
+        }
+
+        return null;
     }
 
     /*

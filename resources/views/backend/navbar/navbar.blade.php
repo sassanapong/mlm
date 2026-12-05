@@ -363,6 +363,14 @@
                     </a>
                 </li>
 
+                <li>
+                    <a href="{{ route('report_promo_rights') }}" class="side-menu ">
+                        <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
+                        </div>
+                        <div class="side-menu__title"> รายงานสิทธิ์โปรอัพ STAR </div>
+                    </a>
+                </li>
+
                      {{-- <li>
                     <a href="{{ route('report_xvvip') }}" class="side-menu ">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>

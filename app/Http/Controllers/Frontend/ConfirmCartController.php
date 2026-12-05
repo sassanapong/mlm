@@ -316,6 +316,21 @@ class ConfirmCartController extends Controller
 
 
 
+        // โปรอัพ STAR (products.promo_type): ตรวจตำแหน่งผู้ซื้อ/ห้ามปนสินค้าอื่น/ซื้อ 1 ครั้ง (ผู้ซื้อ MB-VVIP) ก่อนสร้างออเดอร์
+        $promo_cart_items = \App\Services\CategoryAccessService::cartItems();
+        $promo_error = \App\Services\PromoRightService::checkItems(Auth::guard('c_user')->user(), $promo_cart_items);
+        if ($promo_error) {
+            return redirect('cart')->withError($promo_error);
+        }
+        $promo_cart_types = \App\Support\PositionService::promoTypesOf(array_keys($promo_cart_items));
+        if ($promo_cart_types && $rs->sent_type_to_customer == 'sent_type_other') {
+            return redirect('cart')->withError('ไม่สามารถซื้อโปรโมชั่นนี้ให้รหัสอื่นได้');
+        }
+        if ($promo_cart_types) {
+            // บังคับประเภทบิลเป็น hold ที่เซิร์ฟเวอร์ ไม่ให้เลือกซื้อเป็น PV ส่วนตัว
+            $rs->merge(['type_order' => 'hold']);
+        }
+
         // เช็คสิทธิ์หมวดสินค้า/จำนวนที่ซื้อได้ต่อท่านอีกครั้งก่อนสร้างออเดอร์
         $category_error = \App\Services\CategoryAccessService::validateItems(Auth::guard('c_user')->user(), \App\Services\CategoryAccessService::cartItems());
         if ($category_error) {
@@ -415,6 +430,11 @@ class ConfirmCartController extends Controller
                 }
             }
         }
+        // โปรอัพ STAR ที่ผู้ซื้อ (MB-VVIP) ได้ผลทันที ใช้ทาง Fast เดียวกับโปร $ (ผู้ซื้อที่ถูกบังคับโฮจะได้สิทธิ์ใน run_payment แทน)
+        if ($promo_cart_types && \App\Support\PositionService::promoBuyMode(reset($promo_cart_types), Auth::guard('c_user')->user()->qualification_id) === 'immediate') {
+            $check_pro_2 = true;
+        }
+
         $code_order = \App\Http\Controllers\Frontend\FC\RunCodeController::db_code_order();
         if ($rs->receive == 'sent_address') {
             $insert_db_orders->address_sent = 'system';
@@ -530,7 +550,8 @@ class ConfirmCartController extends Controller
                 $product_id[] = $value['id'];
 
                 // สินค้าโปรโมชั่น $ : PV ไม่เก็บสะสม ใช้จ่ายโบนัสทันทีเท่านั้น (ดู promoPv)
-                $pv[] = \App\Support\PositionService::isUpgradeProduct($value['name']) ? 0 : $value['quantity'] * $value['attributes']['pv'];
+                // (รวมสินค้าที่ตั้ง promo_type ด้วย: PV ไม่สะสม ได้ผลตอนจ่าย Fast หรือแจงสิทธิ์เท่านั้น)
+                $pv[] = (\App\Support\PositionService::isUpgradeProduct($value['name']) || isset($promo_cart_types[$value['id']])) ? 0 : $value['quantity'] * $value['attributes']['pv'];
 
                 $product_shipping = DB::table('products_cost')
                     ->where('product_id_fk', $value['id'])
@@ -841,7 +862,11 @@ class ConfirmCartController extends Controller
                 }
 
                 if ($check_pro_2) {
-                    $runbonus_faststart = ConfirmCartController::runbonus_faststart(Auth::guard('c_user')->user()->user_name, self::promoPv($code_order));
+                    $runbonus_faststart = ConfirmCartController::runbonus_faststart(
+                        Auth::guard('c_user')->user()->user_name,
+                        self::promoPv($code_order),
+                        \App\Services\PromoRightService::fastTarget($code_order, Auth::guard('c_user')->user()->qualification_id)
+                    );
 
                     if ($runbonus_faststart['status'] != 'success') {
                         DB::rollBack();
@@ -1245,6 +1270,13 @@ class ConfirmCartController extends Controller
                         DB::rollback();
                         return $jang_pv_upgrad;
                     }
+                }
+
+                // โปรอัพ STAR: ผู้ซื้อที่ถูกบังคับโฮ ได้สิทธิ์เก็บไว้ (ยังไม่อัพตำแหน่ง/ไม่จ่าย Fast)
+                $promo_right_error = \App\Services\PromoRightService::createRights($order, $customer_update->user_name, $customer_update->qualification_id);
+                if ($promo_right_error) {
+                    DB::rollback();
+                    return ['status' => 'fail', 'message' => $promo_right_error];
                 }
 
                 DB::commit();
@@ -1796,15 +1828,25 @@ class ConfirmCartController extends Controller
     // PV ของสินค้าโปรโมชั่น $ ในบิล (ไม่เก็บสะสม ใช้จ่ายโบนัสทันที)
     public static function promoPv($code_order)
     {
+        // สินค้า $ (ชื่อขึ้นต้น $) + สินค้าที่ตั้ง promo_type
+        $promo_product_ids = \App\Services\PromoRightService::orderPromo($code_order)->pluck('product_id_fk')->all();
+
         return (float) DB::table('db_order_products_list')
             ->where('code_order', $code_order)
-            ->where('product_name', 'like', '$%')
+            ->where(function ($q) use ($promo_product_ids) {
+                $q->where('product_name', 'like', '$%');
+                if ($promo_product_ids) {
+                    $q->orWhereIn('product_id_fk', $promo_product_ids);
+                }
+            })
             ->sum('total_pv');
     }
 
     //รันโบนัส ฟาสสตาท
-    public static function runbonus_faststart($user_name, $pv)
+    // $targetPosition = ตำแหน่งที่อัพให้ผู้ซื้อ (ว่าง = VVIP ตามโปร $ เดิม)
+    public static function runbonus_faststart($user_name, $pv, $targetPosition = null)
     {
+        $targetPosition = $targetPosition ?: \App\Support\PositionService::UPGRADE_PRODUCT_POSITION;
 
         $pv_upgrad_total = $pv;
         $user_action = Customers::lockForUpdate()
@@ -1892,7 +1934,7 @@ class ConfirmCartController extends Controller
                         $report_bonus_register[$i]['regis_name'] = $data_user->name . ' ' . $data_user->last_name;
                         $report_bonus_register[$i]['user_name_g'] = $run_data_user->user_name;
                         $report_bonus_register[$i]['old_position'] = $data_user->qualification_id;
-                        $report_bonus_register[$i]['new_position'] = \App\Support\PositionService::UPGRADE_PRODUCT_POSITION;
+                        $report_bonus_register[$i]['new_position'] = $targetPosition;
                         $report_bonus_register[$i]['name_g'] = $run_data_user->name . ' ' . $run_data_user->last_name;
                         $report_bonus_register[$i]['qualification'] = $qualification_id;
                         $report_bonus_register[$i]['g'] = $i;
@@ -1926,7 +1968,7 @@ class ConfirmCartController extends Controller
 
 
         try {
-            $position_update = \App\Support\PositionService::UPGRADE_PRODUCT_POSITION;
+            $position_update = $targetPosition;
             DB::BeginTransaction();
             foreach ($report_bonus_register as $value) {
                 DB::table('report_bonus_register')

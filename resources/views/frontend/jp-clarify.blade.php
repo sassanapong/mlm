@@ -95,6 +95,60 @@
                         @endif
                     @endif
 
+                    @if (!empty($promo_rights) && count($promo_rights) > 0)
+                        <button type="button" class="btn btn-p1 rounded-pill mb-3" data-bs-toggle="modal"
+                            data-bs-target="#promo_right_card"><i class='bx bx-gift me-1'></i> จัดการโปร
+                            ({{ count($promo_rights) }})</button>
+
+                        <div class="modal fade" id="promo_right_card" tabindex="-1" aria-hidden="true">
+                          <div class="modal-dialog modal-lg modal-dialog-centered">
+                            <div class="modal-content borderR25">
+                              <div class="modal-header justify-content-center">
+                                <h5 class="modal-title">จัดการโปร : ใช้สิทธิ์อัพ STAR ให้ลูกทีม</h5>
+                              </div>
+                              <div class="modal-body">
+                                <div>
+                                <p class="small text-muted mb-3">
+                                    ท่านมีสิทธิ์ที่ถือไว้ {{ count($promo_rights) }} สิทธิ์ ใช้ได้กับลูกทีมสายตรงที่ตำแหน่ง MB / MO / VIP / VVIP
+                                    เมื่อกดทำรายการ ระบบจะอัพตำแหน่งและจ่ายโบนัสทันที สิทธิ์ที่หมดอายุแล้วจะไม่สามารถถูกใช้งานได้
+                                </p>
+                                <form action="{{ route('use_promo_right') }}" method="POST" id="promo_right_form">
+                                    @csrf
+                                    <div class="row g-3 align-items-end">
+                                        <div class="col-md-12">
+                                            <label class="form-label">เลือกสิทธิ์</label>
+                                            <select class="form-select" name="right_id" id="promo_right_id">
+                                                @foreach ($promo_rights as $r)
+                                                    <option value="{{ $r->id }}">
+                                                        {{ $r->product_name ?: 'โปรโมชั่น' }} — หมดอายุ {{ date('d/m/Y', strtotime($r->expire_at)) }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="col-md-7">
+                                            <label class="form-label">รหัสสมาชิกลูกทีม</label>
+                                            <input type="text" class="form-control" id="promo_user_name_target" autocomplete="off">
+                                            <input type="hidden" name="input_user_name_target" id="promo_input_user_name_target">
+                                        </div>
+                                        <div class="col-md-5">
+                                            <button type="button" class="btn btn-outline-secondary w-100" id="promo_check_btn">ตรวจสอบรหัส</button>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2 small" id="promo_check_result"></div>
+                                </form>
+                                </div>
+                              </div>
+                              <div class="modal-footer justify-content-center">
+                                <button type="submit" form="promo_right_form" class="btn btn-p1 rounded-pill d-none" id="promo_submit_btn">
+                                    <i class='bx bxs-check-circle me-1'></i>ทำรายการ
+                                </button>
+                                <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">ปิด</button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                    @endif
+
                     <div class="card card-box borderR10 mb-2 mb-md-0">
                         <div class="card-body">
                             <div class="row">
@@ -1426,5 +1480,70 @@
 
             }
         }
+    </script>
+
+    {{-- ใช้สิทธิ์โปรโมชั่น (อัพ STAR ให้ลูกทีม) --}}
+    <script>
+        $(function() {
+            var $card = $('#promo_right_card');
+            if (!$card.length) {
+                return;
+            }
+
+            function resetPromoCheck() {
+                $('#promo_input_user_name_target').val('');
+                $('#promo_submit_btn').addClass('d-none');
+            }
+
+            // เปลี่ยนรหัสหรือสิทธิ์ที่เลือก ต้องตรวจสอบใหม่
+            $('#promo_user_name_target, #promo_right_id').on('input change', function() {
+                resetPromoCheck();
+                $('#promo_check_result').html('');
+            });
+
+            $('#promo_check_btn').on('click', function() {
+                var userName = $.trim($('#promo_user_name_target').val());
+                resetPromoCheck();
+                if (userName === '') {
+                    $('#promo_check_result').html('<span class="text-danger">กรุณากรอกรหัสสมาชิกลูกทีม</span>');
+                    return;
+                }
+
+                $.ajax({
+                    type: 'get',
+                    url: '{{ route('checkcustomer_promo_right') }}',
+                    data: {
+                        right_id: $('#promo_right_id').val(),
+                        user_name_target: userName
+                    },
+                    success: function(data) {
+                        if (data['status'] === 'success') {
+                            $('#promo_input_user_name_target').val(data['user_name']);
+                            $('#promo_check_result').html(
+                                '<span class="text-success">' + data['user_name'] + ' · ' + data['name'] +
+                                ' · ตำแหน่งปัจจุบัน ' + data['position'] + ' → จะอัพเป็น ' + data['target_position'] +
+                                '</span>');
+                            $('#promo_submit_btn').removeClass('d-none');
+                        } else {
+                            $('#promo_check_result').html('<span class="text-danger"></span>')
+                                .find('span').text(data['ms']);
+                        }
+                    },
+                    error: function() {
+                        $('#promo_check_result').html('<span class="text-danger">ตรวจสอบรหัสไม่สำเร็จ กรุณาลองใหม่</span>');
+                    }
+                });
+            });
+
+            $('#promo_right_form').on('submit', function(e) {
+                if ($('#promo_input_user_name_target').val() === '') {
+                    e.preventDefault();
+                    return;
+                }
+                if (!confirm('ยืนยันใช้สิทธิ์กับรหัส ' + $('#promo_input_user_name_target').val() + ' ? ทำรายการแล้วยกเลิกไม่ได้')) {
+                    e.preventDefault();
+                }
+            });
+        });
     </script>
 @endsection

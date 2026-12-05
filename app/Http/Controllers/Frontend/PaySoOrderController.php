@@ -112,7 +112,11 @@ class PaySoOrderController extends Controller
         }
 
         if ($checkPro2) {
-            $bonusResult = ConfirmCartController::runbonus_faststart($order->customers_user_name, ConfirmCartController::promoPv($order->code_order));
+            $bonusResult = ConfirmCartController::runbonus_faststart(
+                $order->customers_user_name,
+                ConfirmCartController::promoPv($order->code_order),
+                \App\Services\PromoRightService::fastTarget($order->code_order, $this->buyerPosition($order->customers_user_name))
+            );
             if ($bonusResult['status'] !== 'success') {
                 Log::channel('payment')->error('PaySo order faststart bonus failed', [
                     'reference' => $reference,
@@ -313,10 +317,24 @@ class PaySoOrderController extends Controller
 
     private function orderHasPromotion2($codeOrder)
     {
-        return DB::table('db_order_products_list')
+        // โปร $ (ชื่อขึ้นต้น $) หรือโปรอัพ STAR ที่ผู้ซื้อได้ผลทันที (ผู้ซื้อที่ถูกบังคับโฮได้สิทธิ์ใน run_payment แทน)
+        $isDollar = DB::table('db_order_products_list')
             ->where('code_order', $codeOrder)
             ->where('product_name', 'like', '$%')
             ->exists();
+
+        if ($isDollar) {
+            return true;
+        }
+
+        $buyer = DB::table('db_orders')->where('code_order', $codeOrder)->value('customers_user_name');
+
+        return \App\Services\PromoRightService::fastTarget($codeOrder, $this->buyerPosition($buyer)) !== null;
+    }
+
+    private function buyerPosition($userName)
+    {
+        return DB::table('customers')->where('user_name', $userName)->value('qualification_id');
     }
 
     private function getReference(Request $request)
