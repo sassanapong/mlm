@@ -133,6 +133,12 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::post('action_data_promo_help', 'Backend\PromotionHelpController@action_data_promo_help')->name('action_data_promo_help');
     // END Promotion_help
 
+    // BEGIN SalePage Setting (MOCKUP)
+    Route::get('salepage_setting', 'Backend\SalePageSettingController@index')->name('salepage_setting');
+    Route::get('salepage_setting/create', 'Backend\SalePageSettingController@create')->name('salepage_setting.create');
+    Route::get('salepage_setting/{id}/edit', 'Backend\SalePageSettingController@edit')->name('salepage_setting.edit');
+    // END SalePage Setting
+
 
 
     // BEGIN Branch

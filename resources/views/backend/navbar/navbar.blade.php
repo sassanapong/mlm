@@ -53,6 +53,14 @@
             </ul>
         </li>
         {{-- END ระบบสมาชิก --}}
+        {{-- BEGIN SalePage Setting (MOCKUP) --}}
+        <li>
+            <a href="{{ route('salepage_setting') }}" class="side-menu {{ request()->routeIs('salepage_setting*') ? 'side-menu--active' : '' }}">
+                <div class="side-menu__icon"> <i data-lucide="layout-template" class="menu__sub-icon"></i> </div>
+                <div class="side-menu__title"> SalePage Setting </div>
+            </a>
+        </li>
+        {{-- END SalePage Setting --}}
         <li class="side-nav__devider my-6"></li>
         {{-- BEGIN จัดการสินค้า --}}
         <li>
