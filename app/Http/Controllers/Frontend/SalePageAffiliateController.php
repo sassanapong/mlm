@@ -60,7 +60,7 @@ class SalePageAffiliateController extends Controller
             sum(case when order_status_id_fk = 1 then 1 else 0 end) as waiting')->first();
 
         $orders = (clone $mine)->orderByDesc('id')->limit(500)
-            ->get(['code_order', 'created_at', 'name', 'total_price', 'shipping_price', 'sum_price', 'pv_total', 'order_status_id_fk', 'pay_type', 'offer_snapshot', 'province_id', 'district_id', 'tambon_id', 'tracking_no', 'tel', 'house_no', 'moo', 'road', 'zipcode', 'salepage_offer_id']);
+            ->get(['code_order', 'created_at', 'name', 'total_price', 'shipping_price', 'sum_price', 'pv_total', 'order_status_id_fk', 'pay_type', 'offer_snapshot', 'province_id', 'district_id', 'tambon_id', 'tracking_no', 'tel', 'house_no', 'moo', 'road', 'zipcode', 'salepage_offer_id', 'tracking_type']);
         $offerImg = \DB::table('salepage_offers')->whereIn('id', $orders->pluck('salepage_offer_id')->unique())->pluck('image', 'id');
         $prov = \DB::table('address_provinces')->whereIn('province_id', $orders->pluck('province_id')->unique())->pluck('province_name', 'province_id');
         $dist = \DB::table('address_districts')->whereIn('district_id', $orders->pluck('district_id')->unique())->pluck('district_name', 'district_id');
@@ -87,6 +87,54 @@ class SalePageAffiliateController extends Controller
         $names = \DB::table('customers')->whereIn('user_name', $rank->pluck('ref_user_name'))->get(['user_name', 'name', 'last_name', 'profile_img', 'qualification_id'])->keyBy('user_name');
 
         return ['stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
+    }
+
+    // หน้าตรวจสอบสถานะ/เช็คพัสดุ (แยกจากหน้า Affiliate) — แสดงออเดอร์ที่ยังอยู่ระหว่างจัดส่งของสมาชิก
+    public function track(Request $rs)
+    {
+        $me = Auth::guard('c_user')->user();
+        $open = \DB::table('db_orders')->where('order_source', 'salepage')->where('ref_user_name', $me->user_name)
+            ->whereIn('order_status_id_fk', [5, 6])->orderByDesc('id')->limit(20)
+            ->get(['code_order', 'created_at', 'name', 'order_status_id_fk', 'tracking_no', 'offer_snapshot']);
+
+        return view('frontend/salepage_track', ['open' => $open, 'code' => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $rs->query('code')))]);
+    }
+
+    // ตรวจสถานะออเดอร์ด้วยเลขออเดอร์ — เห็นได้เฉพาะออเดอร์ที่ผู้แชร์คนนี้เป็นเจ้าของ
+    public function check(Request $rs)
+    {
+        $me = Auth::guard('c_user')->user();
+        $code = strtoupper(trim((string) $rs->query('code')));
+        if (!preg_match('/^[A-Z0-9]{6,20}$/', $code)) {
+            return response()->json(['message' => 'รูปแบบเลขออเดอร์ไม่ถูกต้อง'], 422);
+        }
+        $o = \DB::table('db_orders')->where('order_source', 'salepage')->where('ref_user_name', $me->user_name)->where('code_order', $code)->first();
+        if (!$o) {
+            return response()->json(['message' => 'ไม่พบเลขออเดอร์นี้'], 404);
+        }
+        $addr = \DB::table('address_tambons as t')
+            ->join('address_districts as d', 'd.district_id', '=', 't.district_id')
+            ->join('address_provinces as p', 'p.province_id', '=', 'd.province_id')
+            ->where('t.tambon_id', $o->tambon_id)->first(['t.tambon_name', 'd.district_name', 'p.province_name']);
+        $address = trim(implode(' ', array_filter([
+            $o->house_no ? 'เลขที่ ' . $o->house_no : null, $o->moo ? 'หมู่ ' . $o->moo : null, $o->road ? 'ถนน ' . $o->road : null,
+            $addr ? 'ต.' . $addr->tambon_name . ' อ.' . $addr->district_name . ' จ.' . $addr->province_name : null, $o->zipcode,
+        ])));
+        $s = (int) $o->order_status_id_fk;
+        $map = [5 => ['ชำระแล้ว รอจัดส่ง', 'paid'], 6 => ['กำลังจัดส่ง', 'ship'], 7 => ['จัดส่งเรียบร้อย', 'ok'], 8 => ['ยกเลิก', 'bad']];
+        $st = $map[$s] ?? ($s === 1 ? [$o->pay_type === 'transfer' ? 'รอตรวจสลิป' : 'รอชำระ', 'wait'] : ['ไม่สำเร็จ', 'bad']);
+        $snap = json_decode($o->offer_snapshot, true) ?: [];
+        $img = $o->salepage_offer_id ? \DB::table('salepage_offers')->where('id', $o->salepage_offer_id)->value('image') : null;
+
+        return response()->json(['order' => [
+            'code' => $o->code_order, 'date' => date('d/m/Y H:i', strtotime($o->created_at)), 'status' => $st[0], 'cls' => $st[1],
+            'offer' => $snap['offer']['name'] ?? '-', 'img' => $img ? url($img) : null,
+            'buyer' => trim((string) $o->name) ?: '-', 'tel' => $o->tel, 'address' => $address,
+            'pay' => $o->pay_type === 'transfer' ? 'โอนเงิน (แนบสลิป)' : 'PaySo', 'lines' => $snap['lines'] ?? [],
+            'sum' => (float) $o->sum_price, 'ship' => (float) $o->shipping_price, 'total' => (float) $o->total_price,
+            'pv' => (int) $o->pv_total, 'tracking' => $o->tracking_no,
+            'carrier' => \App\Support\Carrier::name($o->tracking_type), 'tracking_list' => \App\Support\Carrier::numbers($o->tracking_type, $o->tracking_no),
+        ]]);
     }
 
     // QR Code (SVG) ของลิงก์ตัวเอง — ทำจากรหัสสมาชิกที่ล็อกอินเท่านั้น

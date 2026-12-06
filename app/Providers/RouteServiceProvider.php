@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 class RouteServiceProvider extends ServiceProvider
@@ -30,7 +33,16 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //
+        // จำกัดความถี่ SalePage (ต่อ IP): กันยิงรัว/บอท — ทุกชุดตอบ 429 เมื่อเกิน
+        RateLimiter::for('sp-view', function (Request $r) {
+            return [Limit::perMinute(90)->by('v-m|' . $r->ip()), Limit::perHour(1200)->by('v-h|' . $r->ip())];
+        });
+        RateLimiter::for('sp-track', function (Request $r) {
+            return [Limit::perMinute(8)->by('t-m|' . $r->ip()), Limit::perHour(60)->by('t-h|' . $r->ip())];
+        });
+        RateLimiter::for('sp-order', function (Request $r) {
+            return [Limit::perMinute(4)->by('o-m|' . $r->ip()), Limit::perHour(20)->by('o-h|' . $r->ip())];
+        });
 
         parent::boot();
     }

@@ -17,6 +17,12 @@
   .afs-seg { display:inline-flex; background:#efe9f8; border-radius:999px; padding:.2rem; gap:.1rem; }
   .afs-seg a { padding:.3rem .85rem; border-radius:999px; font-size:.8rem; color:#5b4a78; text-decoration:none; font-weight:600; }
   .afs-seg a.on { background:#3b1f63; color:#fff; }
+  .afs-chk { display:flex; align-items:center; gap:.8rem; background:#fff; border:1px solid #eadff7; border-radius:14px; padding:.8rem 1rem; margin-bottom:.8rem; text-decoration:none; transition:box-shadow .2s; }
+  .afs-chk:hover { box-shadow:0 8px 20px -12px rgba(59,31,99,.6); text-decoration:none; }
+  .afs-chk-ic { flex:0 0 42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:24px; background:#efe9f8; color:#3b1f63; }
+  .afs-chk-t { flex:1; min-width:0; } .afs-chk-t b { display:block; color:#2a1747; font-size:.95rem; } .afs-chk-t small { color:#7a6a94; font-size:.76rem; }
+  .afs-chk-go { background:#3b1f63; color:#fff; border-radius:999px; padding:.4rem 1rem; font-size:.8rem; font-weight:700; white-space:nowrap; }
+  @media (max-width:575.98px){ .afs-chk-go{display:none;} }
   .afs-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; }
   .afs-card { background:#fff; border-radius:14px; padding:1rem 1.1rem; border:1px solid #eadff7; box-shadow:0 6px 16px -12px rgba(59,31,99,.5); }
   .afs-card small { color:#7a6a94; font-size:.78rem; display:block; }
@@ -49,6 +55,12 @@
     <h4>ข้อมูลของฉัน</h4>
     <div class="afs-seg">@foreach($ranges as $k => $label)<a href="{{ route('salepage_affiliate', ['range' => $k]) }}" class="{{ $range === (string) $k ? 'on' : '' }}">{{ $label }}</a>@endforeach</div>
   </div>
+
+  <a class="afs-chk" href="{{ route('salepage_track') }}">
+    <span class="afs-chk-ic"><i class='bx bx-package'></i></span>
+    <span class="afs-chk-t"><b>ตรวจสอบสถานะออเดอร์ / เช็คพัสดุ</b><small>กรอกเลขออเดอร์ของลูกค้า เพื่อดูสถานะและเลขพัสดุ</small></span>
+    <span class="afs-chk-go">เปิดหน้าตรวจสอบ</span>
+  </a>
 
   <div class="afs-cards">
     <div class="afs-card"><small>คำสั่งซื้อจากลิงก์ของฉัน</small><b>{{ number_format($stat->orders ?? 0) }}<span>ออเดอร์</span></b></div>
@@ -101,7 +113,6 @@
   </div>
 </div>
 
-@if(!$myOrders->isEmpty())
 @php
     $detail = $myOrders->map(function ($o) use ($stText, $mask) {
         [$lb, $cl] = $stText($o); $snap = json_decode($o->offer_snapshot, true) ?: [];
@@ -110,7 +121,7 @@
             'offer' => $snap['offer']['name'] ?? '-', 'img' => $o->offer_image, 'buyer' => $mask($o->name), 'tel' => $o->tel, 'address' => $o->full_address,
             'pay' => $o->pay_type === 'transfer' ? 'โอนเงิน (แนบสลิป)' : 'PaySo', 'lines' => $snap['lines'] ?? [],
             'sum' => (float) $o->sum_price, 'ship' => (float) $o->shipping_price, 'total' => (float) $o->total_price, 'pv' => (int) $o->pv_total,
-            'tracking' => $o->tracking_no,
+            'tracking' => $o->tracking_no, 'carrier' => \App\Support\Carrier::name($o->tracking_type),
         ];
     })->values();
 @endphp
@@ -152,12 +163,13 @@
 document.addEventListener('DOMContentLoaded', function () {
   var rows = @json($detail), baht = function (n) { return '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 }); };
   var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
+  if ($('#afsOrders').length) {
   var dt = $('#afsOrders').DataTable({ dom: '<"afs-bar"f>t<"afs-foot"ip>', order: [[0, 'desc']], pageLength: 10, lengthChange: false, autoWidth: false,
-    language: { search: '', searchPlaceholder: 'ค้นหารหัส / เซต / ผู้ซื้อ', zeroRecords: 'ไม่พบคำสั่งซื้อ', info: 'แสดง _START_–_END_ จาก _TOTAL_ รายการ', infoEmpty: '', infoFiltered: '(กรองจาก _MAX_)', paginate: { previous: 'ก่อนหน้า', next: 'ถัดไป' } } });
-  $('#afsStatus').prependTo($('#afsOrders_wrapper .afs-bar'));
-  $('#afsStatus').on('change', function () { dt.column(5).search(this.value ? '^' + this.value + '$' : '', true, false).draw(); });
-  $('#afsOrders tbody').on('click', 'tr.afs-row', function () {
-    var o = rows[$(this).data('k')]; if (!o) return;
+      language: { search: '', searchPlaceholder: 'ค้นหารหัส / เซต / ผู้ซื้อ', zeroRecords: 'ไม่พบคำสั่งซื้อ', info: 'แสดง _START_–_END_ จาก _TOTAL_ รายการ', infoEmpty: '', infoFiltered: '(กรองจาก _MAX_)', paginate: { previous: 'ก่อนหน้า', next: 'ถัดไป' } } });
+    $('#afsStatus').prependTo($('#afsOrders_wrapper .afs-bar'));
+    $('#afsStatus').on('change', function () { dt.column(5).search(this.value ? '^' + this.value + '$' : '', true, false).draw(); });
+  }
+  function showOrder(o) {
     $('#afsM-code').text(o.code); $('#afsM-date').text(o.date);
     var h = (o.img ? '<div class="afsm-offer"><img src="' + esc(o.img) + '" alt=""><div><small>เซตโปรโมชันที่ซื้อ</small><b>' + esc(o.offer) + '</b></div></div>' : '')
       + '<div class="afsm-row"><span>สถานะ</span><span class="afs-pill ' + o.cls + '">' + esc(o.status) + '</span></div>'
@@ -167,6 +179,7 @@ document.addEventListener('DOMContentLoaded', function () {
       + '<div class="afsm-row"><span>เบอร์โทร</span><span>' + (o.tel ? '<a href="tel:' + esc(String(o.tel).replace(/[^0-9+]/g, '')) + '">' + esc(o.tel) + '</a>' : '-') + '</span></div>'
       + '<div class="afsm-row afsm-addr"><span>ที่อยู่จัดส่ง</span><span>' + esc(o.address || '-') + '</span></div>'
       + '<div class="afsm-row"><span>ช่องทางชำระ</span><span>' + esc(o.pay) + '</span></div>';
+    if (o.carrier) h += '<div class="afsm-row"><span>จัดส่งโดย</span><span>' + esc(o.carrier) + '</span></div>';
     if (o.tracking) h += '<div class="afsm-row"><span>เลขพัสดุ</span><span>' + esc(o.tracking) + '</span></div>';
     h += '<div class="afsm-h">สินค้าในออเดอร์</div>';
     o.lines.forEach(function (l) { h += '<div class="afsm-row"><span>' + esc(l.name) + '</span><span>x ' + esc(l.qty) + '</span></div>'; });
@@ -177,7 +190,7 @@ document.addEventListener('DOMContentLoaded', function () {
       + '<div class="afsm-row"><span>PV ที่บันทึกไว้</span><span>' + o.pv.toLocaleString('th-TH') + '</span></div>';
     $('#afsM-body').html(h);
     bootstrap.Modal.getOrCreateInstance(document.getElementById('afsModal')).show();
-  });
+  }
+  $('#afsOrders tbody').on('click', 'tr.afs-row', function () { var o = rows[$(this).data('k')]; if (o) showOrder(o); });
 });
 </script>
-@endif

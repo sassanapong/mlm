@@ -82,6 +82,20 @@
     @endforeach
 </div>
 
+<div class="panel" style="padding:1rem 1.25rem">
+    <div style="font-weight:700;color:#0f172a">ลิงก์สำหรับนำไปแปะเว็บหลัก</div>
+    <div style="color:#64748b;font-size:.82rem;margin:.1rem 0 .7rem">คัดลอกลิงก์ไปวางเป็นเมนูหรือปุ่มบนเว็บไซต์หลักของบริษัท</div>
+    @foreach ([['เช็คพัสดุ (ลูกค้ากรอกเลขออเดอร์หรือเบอร์โทร ไม่ต้องล็อกอิน)', route('salepage.track'), 'package']] as $l)
+    <div class="flex items-center gap-2" style="padding:.5rem 0;border-top:1px solid #eef2f6">
+        <i data-lucide="{{ $l[2] }}" class="w-4 h-4" style="color:#7c3aed"></i>
+        <div style="flex:1;min-width:0"><div style="font-size:.85rem;font-weight:600;color:#334155">{{ $l[0] }}</div>
+            <input class="form-control" readonly value="{{ $l[1] }}" style="margin-top:.25rem;font-size:.82rem" onclick="this.select()"></div>
+        <button type="button" class="btn btn-outline-secondary js-copy-url" data-url="{{ $l[1] }}"><i data-lucide="copy" class="w-4 h-4 mr-1"></i> คัดลอก</button>
+        <a class="btn btn-outline-secondary" href="{{ $l[1] }}" target="_blank" rel="noopener"><i data-lucide="external-link" class="w-4 h-4"></i></a>
+    </div>
+    @endforeach
+</div>
+
 <div class="panel">
     <div class="toolbar">
         <div class="st-tabs" id="stTabs">
@@ -149,6 +163,9 @@
   document.querySelectorAll('.js-copy').forEach(b => b.addEventListener('click', () => {
     const url = location.origin + '/sp/' + b.dataset.slug;
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว', 'success'), () => prompt('คัดลอกลิงก์', url));
+  }));
+  document.querySelectorAll('.js-copy-url').forEach(b => b.addEventListener('click', () => {
+    (navigator.clipboard ? navigator.clipboard.writeText(b.dataset.url) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว', 'success'), () => toast('คัดลอกไม่สำเร็จ กรุณาคัดลอกจากช่องด้านซ้าย', 'error'));
   }));
   document.querySelectorAll('.js-toggle').forEach(b => b.addEventListener('click', async () => {
     const on = b.dataset.on === '1';

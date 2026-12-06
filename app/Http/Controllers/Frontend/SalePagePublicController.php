@@ -122,6 +122,15 @@ class SalePagePublicController extends Controller
             return response()->json(['status' => 'fail', 'message' => 'ที่อยู่จัดส่งไม่ถูกต้อง กรุณาเลือกจังหวัด อำเภอ ตำบลใหม่'], 422);
         }
 
+        // กันสร้างออเดอร์ค้างรัวๆ ด้วยเบอร์เดียว (ออเดอร์ที่ยังไม่ชำระ/รอตรวจสลิป เกิน 3 รายการ ใน 1 ชั่วโมง)
+        $digits = preg_replace('/\D/', '', (string) $rs->tel);
+        $recentOpen = DB::table('db_orders')->where('order_source', 'salepage')
+            ->whereRaw("REPLACE(REPLACE(REPLACE(tel,'-',''),' ',''),'+','') = ?", [$digits])
+            ->where('order_status_id_fk', 1)->where('created_at', '>=', now()->subHour())->count();
+        if ($recentOpen >= 3) {
+            return response()->json(['status' => 'fail', 'message' => 'มีคำสั่งซื้อที่รอชำระของเบอร์นี้หลายรายการ กรุณาชำระรายการเดิมหรือรอสักครู่แล้วลองใหม่'], 429);
+        }
+
         $buyer = [
             'name' => trim(strip_tags($rs->name)),
             'tel' => trim($rs->tel),
@@ -205,5 +214,72 @@ class SalePagePublicController extends Controller
         }
 
         return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
+    }
+
+    // ---------- เช็คพัสดุสาธารณะ ----------
+    public function trackPage()
+    {
+        return response()->view('frontend/salepage/track')->withHeaders($this->trackHeaders());
+    }
+
+    public function trackCheck(Request $rs)
+    {
+        $h = $this->trackHeaders();
+        $ip = $rs->ip();
+        $failKey = 'sp_track_fail:' . $ip;
+        $limit = 5; // ผิดได้ 5 ครั้ง แล้วล็อก 15 นาที
+        if ((int) \Cache::get($failKey, 0) >= $limit) {
+            return response()->json(['message' => 'กรอกข้อมูลผิดหลายครั้ง กรุณารอสักครู่ (ประมาณ 15 นาที) แล้วลองใหม่'], 429)->withHeaders($h);
+        }
+        $notFound = function () use ($failKey) {
+            \Cache::add($failKey, 0, now()->addMinutes(15));
+            \Cache::increment($failKey);
+            return response()->json(['message' => 'ไม่พบคำสั่งซื้อ กรุณาตรวจสอบเลขออเดอร์และเบอร์โทรอีกครั้ง'], 404);
+        };
+
+        // honeypot: บอทมักกรอกช่องที่คนมองไม่เห็น
+        if ($rs->filled('website')) {
+            return $notFound()->withHeaders($h);
+        }
+        // ค้นด้วย "เลขออเดอร์" หรือ "เบอร์โทร" อย่างใดอย่างหนึ่ง
+        $q = strtoupper(trim((string) $rs->input('q')));
+        $digits = preg_replace('/\D/', '', $q);
+        $base = DB::table('db_orders')->where('order_source', 'salepage');
+        if (preg_match('/^SP\d{10}$/', $q)) {
+            $base->where('code_order', $q);
+        } elseif (!preg_match('/[A-Z]/', $q) && preg_match('/^\d{9,10}$/', $digits)) {
+            $base->whereRaw("REPLACE(REPLACE(REPLACE(tel,'-',''),' ',''),'+','') = ?", [$digits]);
+        } else {
+            return response()->json(['message' => 'กรุณากรอกเลขออเดอร์ (เช่น SP2612060001) หรือเบอร์โทร 9-10 หลักให้ถูกต้อง'], 422)->withHeaders($h);
+        }
+        $rows = $base->orderByDesc('id')->limit(20)->get();
+        if ($rows->isEmpty()) {
+            return $notFound()->withHeaders($h);
+        }
+
+        $map = [5 => ['ชำระเงินแล้ว รอจัดส่ง', 'paid', 0], 6 => ['กำลังจัดส่ง', 'ship', 1], 7 => ['จัดส่งเรียบร้อย', 'ok', 2], 8 => ['ยกเลิก', 'bad', null], 3 => ['สลิปไม่ผ่านการตรวจสอบ', 'bad', null]];
+        $orders = $rows->map(function ($o) use ($map) {
+            $s = (int) $o->order_status_id_fk;
+            $st = $map[$s] ?? ($s === 1 ? [$o->pay_type === 'transfer' ? 'รอตรวจสอบสลิป' : 'รอชำระเงิน', 'wait', null] : ['ชำระเงินไม่สำเร็จ', 'bad', null]);
+            $snap = json_decode($o->offer_snapshot, true) ?: [];
+            // ข้อมูลที่ตอบกลับมีเท่าที่จำเป็น: ไม่ส่งชื่อ/เบอร์/ที่อยู่เต็ม/ผู้แชร์
+            return [
+                'code' => $o->code_order, 'date' => date('d/m/Y H:i', strtotime($o->created_at)),
+                'status' => $st[0], 'cls' => $st[1], 'step' => $st[2],
+                'offer' => $snap['offer']['name'] ?? '-',
+                'lines' => array_map(function ($l) { return ['name' => $l['name'] ?? '', 'qty' => $l['qty'] ?? 0]; }, $snap['lines'] ?? []),
+                'sum' => (float) $o->sum_price, 'ship' => (float) $o->shipping_price, 'total' => (float) $o->total_price,
+                'tracking' => in_array($s, [6, 7]) ? $o->tracking_no : null,
+                'carrier' => in_array($s, [6, 7]) ? \App\Support\Carrier::name($o->tracking_type) : null,
+                'tracking_list' => in_array($s, [6, 7]) ? \App\Support\Carrier::numbers($o->tracking_type, $o->tracking_no) : [],
+            ];
+        })->values();
+
+        return response()->json(['orders' => $orders])->withHeaders($h);
+    }
+
+    private function trackHeaders(): array
+    {
+        return ['Cache-Control' => 'no-store, private', 'X-Robots-Tag' => 'noindex, nofollow', 'Referrer-Policy' => 'no-referrer'];
     }
 }

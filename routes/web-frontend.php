@@ -13,9 +13,12 @@ Route::get('/config-cache', function () {
 
 
 // SalePage (ผู้ซื้อไม่ต้องล็อกอิน) — MOCKUP
-Route::get('sp/{slug}', 'Frontend\SalePagePublicController@show')->name('salepage.show');
-Route::get('sp/{slug}/checkout', 'Frontend\SalePagePublicController@checkout')->name('salepage.checkout');
-Route::post('sp/{slug}/order', 'Frontend\SalePagePublicController@order')->name('salepage.order')->middleware('throttle:12,1');
+// เช็คพัสดุสาธารณะ (ไม่ต้องล็อกอิน) — ต้องกรอกเลขออเดอร์ + เบอร์โทรที่ตรงกัน, จำกัดความถี่ + ล็อกชั่วคราวเมื่อกรอกผิดซ้ำ
+Route::get('track-order', 'Frontend\SalePagePublicController@trackPage')->name('salepage.track')->middleware('throttle:sp-view');
+Route::post('track-order', 'Frontend\SalePagePublicController@trackCheck')->name('salepage.track.check')->middleware('throttle:sp-track');
+Route::get('sp/{slug}', 'Frontend\SalePagePublicController@show')->name('salepage.show')->middleware('throttle:sp-view');
+Route::get('sp/{slug}/checkout', 'Frontend\SalePagePublicController@checkout')->name('salepage.checkout')->middleware('throttle:sp-view');
+Route::post('sp/{slug}/order', 'Frontend\SalePagePublicController@order')->name('salepage.order')->middleware('throttle:sp-order');
 Route::get('sp/{slug}/done/{code}', 'Frontend\SalePagePublicController@done')->name('salepage.done')->middleware('signed');
 
 Route::get('/', function () {
@@ -172,6 +175,8 @@ Route::get('join/{sponsor?}/{type?}', 'Frontend\PublicRegisterController@index')
 
 // SalePage: สมาชิกตั้งข้อมูลติดต่อผู้แชร์
 Route::get('salepage_affiliate', 'Frontend\SalePageAffiliateController@index')->name('salepage_affiliate');
+Route::get('salepage_track', 'Frontend\SalePageAffiliateController@track')->name('salepage_track');
+Route::get('salepage_affiliate/check', 'Frontend\SalePageAffiliateController@check')->name('salepage_affiliate.check')->middleware('throttle:30,1');
 Route::get('salepage_affiliate/qr/{id}', 'Frontend\SalePageAffiliateController@qr')->name('salepage_affiliate.qr');
 Route::post('salepage_affiliate', 'Frontend\SalePageAffiliateController@save')->name('salepage_affiliate.save');
 
