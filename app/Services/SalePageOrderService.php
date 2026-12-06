@@ -23,7 +23,7 @@ class SalePageOrderService
      * @param string $method payso|slip
      * @param array $slip   file_slip (path), transfer_at (Y-m-d H:i:s) เมื่อ method=slip
      */
-    public static function create(SalePage $page, $offerId, array $buyer, $method, $ref = null, array $slip = []): array
+    public static function create(SalePage $page, $offerId, array $buyer, $method, $ref = null, array $slip = [], array $meta = []): array
     {
         if (!$page->isLive()) {
             return ['status' => 'fail', 'message' => 'SalePage นี้ปิดรับคำสั่งซื้อแล้ว'];
@@ -90,6 +90,7 @@ class SalePageOrderService
             'retail_sum' => $retailSum,
             'link_ref' => $linkRef,
             'ref_by_phone' => $owner && $owner !== $linkRef,
+            'src' => $meta['src'] ?? null, // ช่องทางที่ลูกค้าเข้ามา (LinkVisit)
         ];
 
         $row = [

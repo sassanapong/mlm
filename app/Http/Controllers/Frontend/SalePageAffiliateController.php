@@ -78,6 +78,26 @@ class SalePageAffiliateController extends Controller
             $o->fs_note = $f ? (string) $f->remark_transfer : '';
         });
 
+        // การเข้าชมลิงก์ของฉัน: จำนวนคน/ครั้ง แยกช่องทาง + ออเดอร์ที่มาจากแต่ละช่องทาง + รายการล่าสุด
+        $vq = function () use ($ref, $from) {
+            $q = \DB::table('salepage_link_visits')->where('ref_user_name', $ref);
+            return $from ? $q->where('created_at', '>=', $from) : $q;
+        };
+        $visitSum = $vq()->selectRaw('count(*) as views, count(distinct visitor_id) as people')->first();
+        $byChannel = $vq()->groupBy('channel')->selectRaw('channel, count(*) as views, count(distinct visitor_id) as people')
+            ->orderByDesc('people')->orderByDesc('views')->get();
+        $ordersByChannel = [];
+        foreach ((clone $mine)->get(['offer_snapshot', 'order_status_id_fk']) as $r) {
+            $c = (json_decode($r->offer_snapshot, true)['src'] ?? null) ?: 'unknown';
+            $ordersByChannel[$c]['orders'] = ($ordersByChannel[$c]['orders'] ?? 0) + 1;
+            if (in_array((int) $r->order_status_id_fk, [5, 6, 7], true)) {
+                $ordersByChannel[$c]['paid'] = ($ordersByChannel[$c]['paid'] ?? 0) + 1;
+            }
+        }
+        $recentVisits = $vq()->leftJoin('salepages', 'salepages.id', '=', 'salepage_link_visits.salepage_id')
+            ->orderByDesc('salepage_link_visits.id')->limit(50)
+            ->get(['salepage_link_visits.created_at', 'salepage_link_visits.channel', 'salepage_link_visits.referrer_host', 'salepage_link_visits.device', 'salepages.name as page_name']);
+
         $offerImg = \DB::table('salepage_offers')->whereIn('id', $orders->pluck('salepage_offer_id')->unique())->pluck('image', 'id');
         $prov = \DB::table('address_provinces')->whereIn('province_id', $orders->pluck('province_id')->unique())->pluck('province_name', 'province_id');
         $dist = \DB::table('address_districts')->whereIn('district_id', $orders->pluck('district_id')->unique())->pluck('district_name', 'district_id');
@@ -103,7 +123,7 @@ class SalePageAffiliateController extends Controller
             ->orderByDesc('total')->limit(20)->get();
         $names = \DB::table('customers')->whereIn('user_name', $rank->pluck('ref_user_name'))->get(['user_name', 'name', 'last_name', 'profile_img', 'qualification_id'])->keyBy('user_name');
 
-        return ['fsTotal' => $fsTotal, 'stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
+        return ['visitSum' => $visitSum, 'byChannel' => $byChannel, 'ordersByChannel' => $ordersByChannel, 'recentVisits' => $recentVisits, 'fsTotal' => $fsTotal, 'stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
     }
 
     // หน้าตรวจสอบสถานะ/เช็คพัสดุ (แยกจากหน้า Affiliate) — แสดงออเดอร์ที่ยังอยู่ระหว่างจัดส่งของสมาชิก
@@ -162,7 +182,7 @@ class SalePageAffiliateController extends Controller
         if (!$page || !$page->isLive()) {
             abort(404);
         }
-        $url = url('/sp/' . $page->slug) . '?ref=' . rawurlencode($me->user_name);
+        $url = url('/sp/' . $page->slug) . '?ref=' . rawurlencode($me->user_name) . '&src=qr';
         $writer = new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(
             new \BaconQrCode\Renderer\RendererStyle\RendererStyle(512, 2),
             new \BaconQrCode\Renderer\Image\SvgImageBackEnd()

@@ -115,11 +115,12 @@
       x.fillStyle = '#fff'; x.fillRect(0, 0, 1024, 1024); x.drawImage(img, 0, 0, 1024, 1024);
       save(c.toDataURL('image/png'), 'qr-{{ $afRef }}.png'); };
     img.src = qrBase + '/' + cur.id; });
+  function withSrc(u, src) { return u + (u.indexOf('?') > -1 ? '&' : '?') + 'src=' + src; }
   function sync() {
     var l = links[idx]; url.value = l.url; cur = l; document.getElementById('afxOpen').href = l.url;
     document.getElementById('afxQr').src = qrBase + '/' + l.id;
-    document.getElementById('afxLine').href = 'https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(l.url);
-    document.getElementById('afxFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(l.url);
+    document.getElementById('afxLine').href = 'https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(withSrc(l.url, 'line'));
+    document.getElementById('afxFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(withSrc(l.url, 'facebook'));
   }
   if (pick) pick.addEventListener('click', function (e) {
     var b = e.target.closest('.afx-card'); if (!b) return; idx = +b.dataset.i;

@@ -57,6 +57,18 @@ class SalePagePublicController extends Controller
             session(['sp_seen_' . $page->id => 1]);
         }
 
+        // ประวัติการเข้าชมลิงก์ของสมาชิก + ช่องทาง (ไม่นับ preview / บอต); จำช่องทางไว้ใส่ในออเดอร์
+        if (!$preview && $ref) {
+            try {
+                $ch = \App\Support\LinkVisit::record($rs, $page, $ref);
+                if ($ch) {
+                    session(['sp_src_' . $page->id => $ch]);
+                }
+            } catch (\Throwable $e) {
+                \Log::warning('SalePage link visit failed', ['message' => $e->getMessage()]);
+            }
+        }
+
         $contact = $ref ? \App\SalePageAffiliate::where('user_name', $ref)->where('is_active', 1)->first() : null;
 
         return view('frontend/salepage/show', ['page' => SalePageService::publicData($page), 'ref' => $ref, 'preview' => $preview, 'contact' => $contact]);
@@ -153,7 +165,7 @@ class SalePagePublicController extends Controller
             $slip = ['file_slip' => $dir . '/' . $name, 'transfer_at' => date('Y-m-d H:i:s', strtotime($rs->transfer_at))];
         }
 
-        $res = SalePageOrderService::create($page, (int) $rs->offer, $buyer, $method, $ref, $slip);
+        $res = SalePageOrderService::create($page, (int) $rs->offer, $buyer, $method, $ref, $slip, ['src' => session('sp_src_' . $page->id)]);
         if ($res['status'] !== 'success') {
             if (!empty($slip['file_slip'])) {
                 @unlink(public_path($slip['file_slip']));

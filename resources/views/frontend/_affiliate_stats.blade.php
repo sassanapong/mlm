@@ -46,6 +46,9 @@
   .afs-mem b { color:#2a1747; font-size:.85rem; } .afs-mem small { display:block; color:#7a6a94; font-size:.76rem; line-height:1.3; }
   .afs-pos { display:inline-block; background:#3b1f63; color:#f3cd7a; border-radius:6px; padding:0 .45rem; font-size:.68rem; font-weight:700; margin-left:.2rem; vertical-align:middle; }
   .afs-you { display:inline-block; background:#e8b85a; color:#2a1747; border-radius:6px; padding:0 .4rem; font-size:.68rem; font-weight:800; margin-left:.2rem; }
+  .afs-vcards { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; }
+  .afs-vcards > div { background:#faf7ff; border-radius:12px; padding:.7rem .9rem; } .afs-vcards small { color:#7a6a94; font-size:.76rem; display:block; } .afs-vcards b { font-size:1.35rem; color:#3b1f63; } .afs-vcards b span { font-size:.76rem; font-weight:600; color:#7a6a94; margin-left:.25rem; }
+  .afs-bar { height:6px; background:#e3f5e9; border-radius:99px; margin-top:.3rem; max-width:220px; } .afs-bar i { display:block; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80); border-radius:99px; }
   .afs-empty { padding:1.4rem 0; text-align:center; color:#9a8db3; font-size:.86rem; }
   .afs-scroll { overflow-x:auto; }
   @media (max-width:991.98px){ .afs-cards{grid-template-columns:1fr 1fr;} .afs-grid{grid-template-columns:1fr;} }
@@ -111,6 +114,42 @@
         </tbody></table></div>
       @endif
     </div>
+  </div>
+  <div class="afs-box" style="margin-top:.8rem">
+    <h5>การเข้าชมลิงก์ของฉัน</h5><p>นับจากคนที่เปิดหน้าขายผ่านลิงก์ของคุณ (กดซ้ำภายใน 30 นาทีนับครั้งเดียว) พร้อมช่องทางที่เข้ามา</p>
+    @php $vp = (int) ($visitSum->people ?? 0); $vv = (int) ($visitSum->views ?? 0); $oAll = (int) ($stat->orders ?? 0); $maxP = max(1, (int) ($byChannel->max('people') ?? 1)); @endphp
+    <div class="afs-vcards">
+      <div><small>ผู้เข้าชม</small><b>{{ number_format($vp) }}<span>คน</span></b></div>
+      <div><small>เข้าชมทั้งหมด</small><b>{{ number_format($vv) }}<span>ครั้ง</span></b></div>
+      <div><small>สั่งซื้อ</small><b>{{ number_format($oAll) }}<span>{{ $vp > 0 ? number_format($oAll * 100 / $vp, 1) . '% ของผู้เข้าชม' : 'ออเดอร์' }}</span></b></div>
+    </div>
+    @if($byChannel->isEmpty())
+      <div class="afs-empty">ยังไม่มีผู้เข้าชมผ่านลิงก์ของคุณในช่วงนี้ ลองแชร์ลิงก์ผ่าน LINE หรือ Facebook ได้เลย</div>
+    @else
+    <div class="afs-grid" style="margin-top:.8rem">
+      <div class="afs-scroll"><table class="afs-tbl">
+        <thead><tr><th>ช่องทาง</th><th class="r">คน</th><th class="r">ครั้ง</th><th class="r">ออเดอร์</th></tr></thead>
+        <tbody>
+        @foreach($byChannel as $c)
+          <tr><td><b>{{ \App\Support\LinkVisit::label($c->channel) }}</b><div class="afs-bar"><i style="width:{{ round($c->people * 100 / $maxP) }}%"></i></div></td>
+            <td class="r">{{ number_format($c->people) }}</td><td class="r">{{ number_format($c->views) }}</td>
+            <td class="r">{{ number_format($ordersByChannel[$c->channel]['orders'] ?? 0) }}</td></tr>
+        @endforeach
+        @if(!empty($ordersByChannel['unknown']))
+          <tr><td><span style="color:#7a6a94">ไม่ทราบช่องทาง (ออเดอร์ก่อนเริ่มเก็บข้อมูล)</span></td><td class="r">-</td><td class="r">-</td><td class="r">{{ number_format($ordersByChannel['unknown']['orders']) }}</td></tr>
+        @endif
+        </tbody></table></div>
+      <div class="afs-scroll" style="max-height:300px;overflow-y:auto"><table class="afs-tbl">
+        <thead><tr><th>เวลา</th><th>หน้าขาย</th><th>ช่องทาง</th><th>อุปกรณ์</th></tr></thead>
+        <tbody>
+        @foreach($recentVisits as $v)
+          <tr><td>{{ date('d/m/y H:i', strtotime($v->created_at)) }}</td><td>{{ $v->page_name ?? '-' }}</td>
+            <td>{{ \App\Support\LinkVisit::label($v->channel) }}@if($v->channel === 'other' && $v->referrer_host)<small style="color:#9a8db3"> ({{ $v->referrer_host }})</small>@endif</td>
+            <td>{{ $v->device === 'mobile' ? 'มือถือ' : 'คอมพิวเตอร์' }}</td></tr>
+        @endforeach
+        </tbody></table></div>
+    </div>
+    @endif
   </div>
 </div>
 
