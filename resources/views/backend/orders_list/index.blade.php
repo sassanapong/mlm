@@ -56,12 +56,12 @@
                     @foreach($slip_pending as $o)
                         <tr>
                             <td class="font-medium">{{ $o->code_order }}</td>
-                            <td>{{ $o->name }}<div class="text-xs text-slate-500">{{ $o->tel }}</div></td>
+                            <td>{{ $o->name }}<div class="text-xs text-slate-500">{{ $o->tel }}</div>@if($o->note)<div class="text-xs text-danger mt-1" style="max-width:260px">{{ $o->note }}</div>@endif</td>
                             <td>{{ $o->offer_name }}<div class="text-xs text-slate-500">@if($o->ref_user_name)ผู้แชร์ {{ $o->ref_user_name }}@else - @endif</div></td>
                             <td class="text-right">{{ number_format($o->total_price, 2) }}</td>
                             <td>{{ date('d/m/Y H:i', strtotime($o->created_at)) }}</td>
                             <td class="text-right"><button type="button" class="btn btn-warning btn-sm js-slip"
-                                data-code="{{ $o->code_order }}" data-img="{{ asset($o->file_slip) }}" data-name="{{ $o->name }}"
+                                data-code="{{ $o->code_order }}" data-auto="{{ $o->note }}" data-img="{{ asset($o->file_slip) }}" data-name="{{ $o->name }}"
                                 data-total="{{ number_format($o->total_price, 2) }}" data-at="{{ $o->transfer_money_datetime ? date('d/m/Y H:i', strtotime($o->transfer_money_datetime)) : '-' }}">ตรวจสลิป</button></td>
                         </tr>
                     @endforeach
@@ -493,6 +493,7 @@
             var m = document.getElementById('sm-meta'); m.innerHTML = '';
             [['ผู้สั่งซื้อ', b.dataset.name], ['ยอดที่ต้องได้รับ', '฿' + b.dataset.total], ['วันเวลาที่ผู้ซื้อแจ้งโอน', b.dataset.at]].forEach(function (r) {
                 var d = document.createElement('div'); d.textContent = r[0] + ': ' + r[1]; m.appendChild(d); });
+            if (b.dataset.auto) { var a = document.createElement('div'); a.style.cssText = 'color:#b91c1c;background:#fef2f2;border-radius:.5rem;padding:.4rem .6rem;margin-top:.3rem'; a.textContent = b.dataset.auto; m.appendChild(a); }
             modal.style.display = 'flex';
         }); });
         document.getElementById('sm-close').onclick = function () { modal.style.display = 'none'; };

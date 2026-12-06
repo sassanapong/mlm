@@ -22,6 +22,12 @@
   .slip { display:none; margin-top:.7rem; background:#faf7ff; border:1px dashed #c9b3ee; border-radius:.8rem; padding:.8rem; }
   .slip.show { display:block; } .bank { background:#fff; border:1px solid #ece6f6; border-radius:.6rem; padding:.6rem .75rem; font-size:.85rem; margin-bottom:.4rem; }
   .bank b { color:var(--pu); }
+  .bk { padding:.8rem .9rem; } .bk-h { font-weight:800; color:var(--pu); margin-bottom:.4rem; display:flex; align-items:center; gap:.6rem; } .bk-logo { width:44px; height:44px; border-radius:.5rem; flex-shrink:0; }
+  .bk-r { display:flex; align-items:center; gap:.6rem; padding:.28rem 0; border-bottom:1px dashed #ece6f6; } .bk-r span { color:#7a6a94; font-size:.8rem; min-width:5.2rem; } .bk-r b { flex:1; word-break:break-all; }
+  #bkNo { font-size:1.05rem; letter-spacing:.04em; }
+  .rq { color:#dc2626; font-weight:800; }
+  .bk-copy { border:0; background:var(--pu); color:#fff; border-radius:.5rem; padding:.25rem .7rem; font-size:.78rem; font-weight:700; cursor:pointer; }
+  .bk-amt { border-bottom:0; } .bk-amt b { font-size:1.15rem; color:#b45309; } .bk-n { color:#7a6a94; font-size:.78rem; margin-top:.3rem; }
   .bar { position:sticky; bottom:0; background:#fff; border-top:1px solid #ece6f6; padding:.8rem 1rem; margin-top:1.2rem; }
   .note { text-align:center; font-size:.72rem; color:#9a8fb3; margin-top:.5rem; }
 </style></head>
@@ -46,27 +52,35 @@
 
     <div class="card">
       <h3>ข้อมูลผู้สั่งซื้อและที่อยู่จัดส่ง</h3>
-      <label>ชื่อ-นามสกุล *</label><input required name="name" placeholder="เช่น สมชาย ใจดี">
-      <div class="g2"><div><label>เบอร์โทร *</label><input required name="tel" inputmode="tel" placeholder="08x-xxx-xxxx"></div>
+      <label>ชื่อ-นามสกุล <span class="rq">*</span></label><input required name="name" placeholder="เช่น สมชาย ใจดี">
+      <div class="g2"><div><label>เบอร์โทร <span class="rq">*</span></label><input required name="tel" inputmode="tel" placeholder="08x-xxx-xxxx"></div>
         <div><label>อีเมล (ถ้ามี)</label><input type="email" name="email" placeholder="name@mail.com"></div></div>
-      <label>บ้านเลขที่ / อาคาร *</label><input required name="house_no">
+      <label>บ้านเลขที่ / อาคาร <span class="rq">*</span></label><input required name="house_no">
       <div class="g2"><div><label>หมู่</label><input name="moo"></div><div><label>ซอย / ถนน</label><input name="road"></div></div>
-      <label>จังหวัด *</label>
+      <label>จังหวัด <span class="rq">*</span></label>
       <select required name="province_id" id="prov"><option value="">กำลังโหลด...</option></select>
-      <div class="g2"><div><label>อำเภอ/เขต *</label><select required name="district_id" id="dist" disabled><option value="">เลือกจังหวัดก่อน</option></select></div>
-        <div><label>ตำบล/แขวง *</label><select required name="tambon_id" id="tamb" disabled><option value="">เลือกอำเภอก่อน</option></select></div></div>
+      <div class="g2"><div><label>อำเภอ/เขต <span class="rq">*</span></label><select required name="district_id" id="dist" disabled><option value="">เลือกจังหวัดก่อน</option></select></div>
+        <div><label>ตำบล/แขวง <span class="rq">*</span></label><select required name="tambon_id" id="tamb" disabled><option value="">เลือกอำเภอก่อน</option></select></div></div>
       <label>รหัสไปรษณีย์</label><input id="zip" readonly placeholder="เลือกตำบลแล้วระบบเติมให้">
     </div>
 
     <div class="card">
       <h3>วิธีชำระเงิน</h3>
       <label class="pay on" id="p1"><input type="radio" name="method" value="payso" checked><div><b>ชำระออนไลน์ผ่าน PaySo</b><small>บัตรเครดิต / QR / Mobile Banking — ตัดยอดอัตโนมัติ</small></div></label>
-      <label class="pay" id="p2"><input type="radio" name="method" value="slip"><div><b>โอนเงินและแนบสลิป</b><small>แอดมินตรวจสลิปแล้วยืนยันออเดอร์</small></div></label>
+      <label class="pay" id="p2"><input type="radio" name="method" value="slip"><div><b>โอนเงินและแนบสลิป</b><small>ระบบตรวจสลิปให้ทันที หากตรวจไม่ผ่านแอดมินจะตรวจสอบต่อ</small></div></label>
       <div class="slip" id="slipbox">
-        @if(config('salepage.bank.number'))<div class="bank">{{ config('salepage.bank.name') }} · <b>{{ config('salepage.bank.number') }}</b><br>{{ config('salepage.bank.holder') }}</div>
+        @if(config('salepage.bank.number'))
+        <div class="bank bk">
+          <div class="bk-h"><img src="{{ asset('frontend/images/kbank.png') }}" alt="ธนาคารกสิกรไทย" class="bk-logo">โอนเงินเข้าบัญชีบริษัท</div>
+          <div class="bk-r"><span>ธนาคาร</span><b>{!! implode('<br>', array_map('e', preg_split('/\s+(?=\()/u', (string) config('salepage.bank.name'), 2))) !!}</b></div>
+          <div class="bk-r"><span>เลขที่บัญชี</span><b id="bkNo">{{ config('salepage.bank.number') }}</b><button type="button" id="bkCopy" class="bk-copy">คัดลอก</button></div>
+          <div class="bk-r"><span>ชื่อบัญชี</span><b>{{ config('salepage.bank.holder') }}</b></div>
+          <div class="bk-r bk-amt"><span>ยอดที่ต้องโอน</span><b>฿{{ number_format($total, 2) }}</b></div>
+          <div class="bk-n">โอนตามยอดนี้แล้วแนบสลิป ระบบจะตรวจสลิปให้ทันที หากตรวจไม่ผ่านจะส่งให้แอดมินตรวจสอบและยืนยันออเดอร์</div>
+        </div>
         @else<div class="bank">กรุณาติดต่อผู้ขายเพื่อขอเลขที่บัญชีสำหรับโอนเงิน</div>@endif
-        <label>แนบสลิป *</label><input type="file" name="file_slip" id="slipfile" accept="image/jpeg,image/png">
-        <label>วันเวลาที่โอน *</label><input type="datetime-local" name="transfer_at" id="slipdt" max="{{ now()->format('Y-m-d\TH:i') }}">
+        <label>แนบสลิป <span class="rq">*</span></label><input type="file" name="file_slip" id="slipfile" accept="image/jpeg,image/png">
+        <label>วันเวลาที่โอน <span class="rq">*</span></label><input type="datetime-local" name="transfer_at" id="slipdt" max="{{ now()->format('Y-m-d\TH:i') }}">
       </div>
     </div>
 
@@ -104,4 +118,7 @@
       document.body.appendChild(pf); pf.submit();
     } catch (x) { err.textContent = x.message; err.style.display = 'block'; btn.disabled = false; btn.textContent = label; err.scrollIntoView({ block: 'center' }); }
   });
+  (function () { var b = document.getElementById('bkCopy'); if (!b) return;
+    b.addEventListener('click', function () { var t = document.getElementById('bkNo').textContent.trim();
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.resolve()).then(function () { b.textContent = 'คัดลอกแล้ว'; setTimeout(function () { b.textContent = 'คัดลอก'; }, 1800); }); }); })();
 </script></body></html>

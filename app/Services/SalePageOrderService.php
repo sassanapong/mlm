@@ -172,6 +172,13 @@ class SalePageOrderService
         return ['status' => 'success', 'code_order' => $code, 'payso_refno' => $refno, 'total' => $total];
     }
 
+    // ลบออเดอร์ที่เพิ่งสร้าง (ใช้เมื่อสลิปซ้ำ) — db_orders เป็น MyISAM ต้องลบเอง
+    public static function deleteOrder($order): void
+    {
+        DB::table('db_order_products_list')->where('order_id_fk', $order->id)->delete();
+        DB::table('db_orders')->where('id', $order->id)->delete();
+    }
+
     // ชำระแล้ว (PaySo ยืนยัน หรือแอดมินอนุมัติสลิป) — ทำซ้ำได้โดยไม่เกิดผลซ้ำ
     public static function markPaid($order, array $gateway = [], $approver = null): bool
     {
@@ -179,16 +186,17 @@ class SalePageOrderService
             ->where('id', $order->id)
             ->where('order_source', self::SOURCE)
             ->whereIn('order_status_id_fk', [1, 2, 3])
-            ->update([
+            ->update(array_filter([
                 'order_status_id_fk' => 5,
                 'paid_at' => $gateway['paid_at'] ?? now()->format('Y-m-d H:i:s'),
-                'gateway_transaction_id' => $gateway['gateway_transaction_id'] ?? null,
+                // ไม่มีค่าใหม่ = คงเลขอ้างอิงสลิปเดิมไว้ (กันสลิปใช้ซ้ำ)
+                'gateway_transaction_id' => $gateway['gateway_transaction_id'] ?? false,
                 'gateway_status' => $gateway['gateway_status'] ?? null,
                 'gateway_payload' => $gateway['gateway_payload'] ?? null,
                 'approver_user_name' => $approver,
                 'approve_date' => $approver ? now()->format('Y-m-d') : null,
                 'updated_at' => now()->format('Y-m-d H:i:s'),
-            ]);
+            ], function ($v) { return $v !== false; }));
 
         if ($affected > 0) {
             // จ่ายฟาสสตาร์ททันที — ถ้าพลาดไม่ย้อนการชำระเงิน (ล็อกไว้ และจ่ายซ้ำได้ด้วย SalePageBonusService::payFastStart)

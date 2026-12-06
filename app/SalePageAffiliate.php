@@ -9,6 +9,35 @@ class SalePageAffiliate extends Model
     protected $table = 'salepage_affiliates';
     protected $guarded = ['id'];
 
+    // ข้อมูลติดต่อที่แสดงในหน้าขาย: ถ้าสมาชิกบันทึกไว้ใช้ที่บันทึก (ปิดแสดง = ไม่แสดง)
+    // ถ้ายังไม่เคยบันทึก ใช้ข้อมูลโปรไฟล์สมาชิก (ชื่อ เบอร์โทร LINE) เป็นค่าเริ่มต้น
+    public static function contactFor($ref): ?self
+    {
+        if (!$ref) {
+            return null;
+        }
+        $row = static::where('user_name', $ref)->first();
+        if ($row) {
+            return $row->is_active ? $row : null;
+        }
+        $c = \DB::table('customers')->where('user_name', $ref)->first(['name', 'last_name', 'phone', 'line_id']);
+        if (!$c) {
+            return null;
+        }
+        $phone = preg_replace('/\D/', '', (string) $c->phone);
+        $phone = preg_match('/^[0-9]{9,10}$/', $phone) ? $phone : null;
+        $default = new static([
+            'user_name' => $ref,
+            'display_name' => trim(($c->name ?? '') . ' ' . ($c->last_name ?? '')) ?: null,
+            'phone' => $phone,
+            'line_id' => trim((string) $c->line_id) ?: null,
+            'note' => 'ติดต่อสอบถาม / รับราคาพิเศษ',
+            'is_active' => 1,
+        ]);
+
+        return ($default->phone || $default->lineUrl()) ? $default : null;
+    }
+
     // ลิงก์ LINE จาก line_id ที่ผ่านการตรวจรูปแบบแล้ว (@official หรือ id ส่วนตัว)
     public function lineUrl(): ?string
     {

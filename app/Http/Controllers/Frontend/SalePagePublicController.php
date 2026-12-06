@@ -69,7 +69,7 @@ class SalePagePublicController extends Controller
             }
         }
 
-        $contact = $ref ? \App\SalePageAffiliate::where('user_name', $ref)->where('is_active', 1)->first() : null;
+        $contact = \App\SalePageAffiliate::contactFor($ref);
 
         return view('frontend/salepage/show', ['page' => SalePageService::publicData($page), 'ref' => $ref, 'preview' => $preview, 'contact' => $contact]);
     }
@@ -175,6 +175,21 @@ class SalePagePublicController extends Controller
 
         $done = URL::signedRoute('salepage.done', ['slug' => $page->slug, 'code' => $res['code_order']]);
         if ($method === 'slip') {
+            // ตรวจสลิปด้วย SlipOK: ผ่านอนุมัติเลย ไม่ผ่านให้แอดมินอนุมัติ — พลาดอย่างไรก็ไม่กระทบการสั่งซื้อ
+            try {
+                $chk = \App\Services\SalePageSlipService::verifyAndApprove($res['code_order']);
+                if (($chk['status'] ?? '') === 'duplicate') {
+                    // ใช้สลิปซ้ำ: ข้อเดียวที่ไม่ส่งให้แอดมิน — ลบออเดอร์ที่เพิ่งสร้างและแจ้งลูกค้า
+                    $dup = DB::table('db_orders')->where('code_order', $res['code_order'])->first();
+                    if ($dup) {
+                        SalePageOrderService::deleteOrder($dup);
+                    }
+                    @unlink(public_path($slip['file_slip']));
+                    return response()->json(['status' => 'fail', 'message' => 'สลิปนี้เคยถูกใช้แล้ว ไม่สามารถใช้ซ้ำได้ กรุณาแนบสลิปการโอนครั้งใหม่'], 422);
+                }
+            } catch (\Throwable $e) {
+                \Log::channel('payment')->error('SalePage slip verify failed', ['code_order' => $res['code_order'], 'message' => $e->getMessage()]);
+            }
             return response()->json(['status' => 'success', 'method' => 'slip', 'redirect' => $done]);
         }
 
@@ -214,7 +229,7 @@ class SalePagePublicController extends Controller
 
         return view('frontend/salepage/done', [
             'order' => $order, 'snap' => $snap, 'addr' => $addr, 'slug' => $slug,
-            'contact' => $order->ref_user_name ? \App\SalePageAffiliate::where('user_name', $order->ref_user_name)->where('is_active', 1)->first() : null,
+            'contact' => \App\SalePageAffiliate::contactFor($order->ref_user_name),
         ]);
     }
 
