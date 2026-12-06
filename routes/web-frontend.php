@@ -12,6 +12,11 @@ Route::get('/config-cache', function () {
 
 
 
+// SalePage (ผู้ซื้อไม่ต้องล็อกอิน) — MOCKUP
+Route::get('sp/{slug}', 'Frontend\SalePagePublicController@show')->name('salepage.show');
+Route::get('sp/{slug}/checkout', 'Frontend\SalePagePublicController@checkout')->name('salepage.checkout');
+Route::get('sp/{slug}/done', 'Frontend\SalePagePublicController@done')->name('salepage.done');
+
 Route::get('/', function () {
 
   if (Auth::guard('c_user')->check()) {

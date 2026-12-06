@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สั่งซื้อ {{ $page['name'] }}</title>
+@include('frontend.salepage._theme')
+<style>
+  .steps { display:flex; justify-content:center; gap:.4rem; padding:.9rem 1rem .2rem; font-size:.75rem; color:#9a8fb3; }
+  .steps span { display:flex; align-items:center; gap:.35rem; } .steps i { width:20px; height:20px; border-radius:50%; background:#e3dcf0; color:#6b5f84; font-style:normal; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+  .steps .on { color:var(--pu); font-weight:700; } .steps .on i { background:var(--pu); color:#fff; } .steps em { color:#d0c7e0; font-style:normal; }
+  .card { background:#fff; border:1px solid #ece6f6; border-radius:1rem; margin:.9rem 1rem 0; padding:1rem; }
+  .card h3 { font-size:1rem; font-weight:800; color:var(--pu); margin-bottom:.7rem; display:flex; justify-content:space-between; align-items:center; }
+  .card h3 a { font-size:.78rem; font-weight:600; color:#7a4fc0; text-decoration:none; }
+  .row { display:flex; justify-content:space-between; font-size:.92rem; padding:.2rem 0; }
+  .row.total { border-top:1px dashed #d9d0ea; margin-top:.5rem; padding-top:.7rem; font-weight:800; font-size:1.15rem; color:var(--pu); }
+  .row .free { color:#15803d; font-weight:700; } .row s { color:#9ca3af; }
+  label { display:block; font-size:.8rem; font-weight:600; color:#4a3f63; margin:.7rem 0 .25rem; }
+  input, select { width:100%; font:inherit; font-size:.95rem; padding:.65rem .75rem; border:1px solid #d9d0ea; border-radius:.65rem; background:#fff; color:var(--ink); }
+  input:focus, select:focus { outline:2px solid #c9b3ee; border-color:#a07ad8; }
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+  .pay { display:flex; gap:.7rem; align-items:flex-start; border:2px solid #e8e2f3; border-radius:.9rem; padding:.8rem; margin-top:.6rem; cursor:pointer; }
+  .pay input { width:auto; margin-top:.25rem; accent-color:var(--pu); }
+  .pay.on { border-color:var(--pu2); background:#f6f0ff; } .pay b { display:block; font-size:.95rem; } .pay small { color:#7a6b95; font-size:.78rem; }
+  .slip { display:none; margin-top:.7rem; background:#faf7ff; border:1px dashed #c9b3ee; border-radius:.8rem; padding:.8rem; }
+  .slip.show { display:block; } .bank { background:#fff; border:1px solid #ece6f6; border-radius:.6rem; padding:.6rem .75rem; font-size:.85rem; margin-bottom:.4rem; }
+  .bank b { color:var(--pu); }
+  .bar { position:sticky; bottom:0; background:#fff; border-top:1px solid #ece6f6; padding:.8rem 1rem; margin-top:1.2rem; }
+  .note { text-align:center; font-size:.72rem; color:#9a8fb3; margin-top:.5rem; }
+</style></head>
+<body><div class="wrap">
+  <div class="mock">MOCKUP — ยังไม่ชำระเงินจริง @if($ref) · ผู้แชร์ (ref): {{ $ref }} @endif</div>
+  <div class="top"><b>Peem Coffee Plus</b><a href="{{ route('salepage.show', $page['slug']) }}{{ $ref ? '?ref=' . urlencode($ref) : '' }}">← กลับ</a></div>
+  <div class="steps"><span class="on"><i>1</i>ข้อมูลจัดส่ง</span><em>—</em><span class="on"><i>2</i>ชำระเงิน</span><em>—</em><span><i>3</i>เสร็จสิ้น</span></div>
+
+  <form method="get" action="{{ route('salepage.done', $page['slug']) }}" id="f">
+    <input type="hidden" name="offer" value="{{ $offer['id'] }}">
+    @php $total = $offer['price'] + ($offer['ship'] === 'free' ? 0 : $offer['ship_fee']); @endphp
+
+    <div class="card">
+      <h3>รายการสั่งซื้อ <a href="{{ route('salepage.show', $page['slug']) }}{{ $ref ? '?ref=' . urlencode($ref) : '' }}#offers">เปลี่ยนเซต</a></h3>
+      <div class="row"><span>{{ $page['name'] }} — <b>{{ $offer['name'] }}</b> ({{ $offer['qty'] }} ห่อ)</span><span>฿{{ number_format($offer['price']) }}</span></div>
+      @if($offer['retail'] > $offer['price'])<div class="row" style="font-size:.8rem"><span>ราคาปกติ</span><s>฿{{ number_format($offer['retail']) }}</s></div>@endif
+      <div class="row"><span>ค่าจัดส่ง</span>@if($offer['ship'] === 'free')<span class="free">ส่งฟรี</span>@else<span>฿{{ number_format($offer['ship_fee']) }}</span>@endif</div>
+      <div class="row total"><span>ยอดชำระ</span><span>฿{{ number_format($total) }}</span></div>
+    </div>
+
+    <div class="card">
+      <h3>ข้อมูลผู้สั่งซื้อและที่อยู่จัดส่ง</h3>
+      <label>ชื่อ-นามสกุล *</label><input required name="name" placeholder="เช่น สมชาย ใจดี">
+      <div class="g2"><div><label>เบอร์โทร *</label><input required name="tel" inputmode="tel" placeholder="08x-xxx-xxxx"></div>
+        <div><label>อีเมล (ถ้ามี)</label><input type="email" name="email" placeholder="name@mail.com"></div></div>
+      <label>บ้านเลขที่ / อาคาร *</label><input required name="house_no">
+      <div class="g2"><div><label>หมู่</label><input name="moo"></div><div><label>ซอย / ถนน</label><input name="road"></div></div>
+      <label>จังหวัด *</label>
+      <select required id="prov"><option value="">เลือกจังหวัด</option><option>กรุงเทพมหานคร</option><option>เชียงใหม่</option><option>ขอนแก่น</option></select>
+      <div class="g2"><div><label>อำเภอ/เขต *</label><select required id="dist"><option value="">เลือกจังหวัดก่อน</option></select></div>
+        <div><label>รหัสไปรษณีย์ *</label><input required name="zip" inputmode="numeric" maxlength="5" placeholder="10xxx"></div></div>
+    </div>
+
+    <div class="card">
+      <h3>วิธีชำระเงิน</h3>
+      <label class="pay on" id="p1"><input type="radio" name="method" value="payso" checked><div><b>ชำระออนไลน์ผ่าน PaySo</b><small>บัตรเครดิต / QR / Mobile Banking — ตัดยอดอัตโนมัติ</small></div></label>
+      <label class="pay" id="p2"><input type="radio" name="method" value="slip"><div><b>โอนเงินและแนบสลิป</b><small>แอดมินตรวจสลิปแล้วยืนยันออเดอร์</small></div></label>
+      <div class="slip" id="slipbox">
+        <div class="bank">ธนาคารกสิกรไทย · <b>000-0-00000-0</b><br>บจก. มารวยด้วยกัน (ตัวอย่าง)</div>
+        <label>แนบสลิป *</label><input type="file" id="slipfile" accept="image/*">
+        <label>วันเวลาที่โอน *</label><input type="datetime-local" id="slipdt">
+      </div>
+    </div>
+
+    <div class="bar"><button class="btn gold" type="submit">ยืนยันสั่งซื้อ ฿{{ number_format($total) }}</button>
+      <div class="note">การสั่งซื้อนี้ไม่ต้องสมัครสมาชิก</div></div>
+  </form>
+</div>
+<script>
+  const D = {'กรุงเทพมหานคร':['บางรัก','ปทุมวัน','จตุจักร'],'เชียงใหม่':['เมืองเชียงใหม่','สันทราย','หางดง'],'ขอนแก่น':['เมืองขอนแก่น','บ้านไผ่','ชุมแพ']};
+  document.getElementById('prov').addEventListener('change', e => {
+    const l = D[e.target.value] || []; document.getElementById('dist').innerHTML = '<option value="">' + (l.length ? 'เลือกอำเภอ/เขต' : 'เลือกจังหวัดก่อน') + '</option>' + l.map(x => `<option>${x}</option>`).join('');
+  });
+  document.querySelectorAll('input[name=method]').forEach(r => r.addEventListener('change', () => {
+    const slip = document.querySelector('input[name=method]:checked').value === 'slip';
+    document.getElementById('p1').classList.toggle('on', !slip); document.getElementById('p2').classList.toggle('on', slip);
+    document.getElementById('slipbox').classList.toggle('show', slip);
+    document.getElementById('slipfile').required = slip; document.getElementById('slipdt').required = slip;
+  }));
+</script></body></html>

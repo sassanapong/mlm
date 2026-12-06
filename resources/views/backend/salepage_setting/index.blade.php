@@ -26,9 +26,9 @@
     .search svg { position:absolute; left:.8rem; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#94a3b8; }
     .search input { width:100%; padding-left:2.4rem; }
 
-    .cols { display:grid; grid-template-columns:minmax(0,1fr) 360px 150px; gap:1rem; padding:.6rem 1.25rem; font-size:.72rem; letter-spacing:.03em; color:#94a3b8; background:#f8fafc; border-bottom:1px solid #eef2f6; }
+    .cols { display:grid; grid-template-columns:minmax(0,1fr) 360px 190px; gap:1rem; padding:.6rem 1.25rem; font-size:.72rem; letter-spacing:.03em; color:#94a3b8; background:#f8fafc; border-bottom:1px solid #eef2f6; }
     .cols .nums, .sp-nums { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; }
-    .sp-row { display:grid; grid-template-columns:minmax(0,1fr) 360px 150px; gap:1rem; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid #f1f5f9; transition:background .12s; }
+    .sp-row { display:grid; grid-template-columns:minmax(0,1fr) 360px 190px; gap:1rem; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid #f1f5f9; transition:background .12s; }
     .sp-row:last-of-type { border-bottom:0; }
     .sp-row:hover { background:#fafbfd; }
     .sp-main { display:flex; align-items:center; gap:1rem; min-width:0; }
@@ -75,7 +75,7 @@
 
 <div class="pg-head">
     <div><h2>รายการ SalePage</h2><p>จัดการหน้าขายสำหรับแชร์ผ่าน Line OA / Affiliate และตั้งเซตโปรโมชันของแต่ละหน้า</p></div>
-    <a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a>
+    <div class="flex gap-2"><a href="{{ route('salepage_setting.orders_mock') }}" class="btn btn-outline-secondary"><i data-lucide="file-text" class="w-4 h-4 mr-2"></i> ตัวอย่างหน้าออเดอร์</a><a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a></div>
 </div>
 
 <div class="kpis">
@@ -122,6 +122,7 @@
                 <div><b>{{ $conv }}</b><span>ปิดการขาย</span></div>
             </div>
             <div class="sp-actions">
+                <a class="ibtn" target="_blank" href="/sp/{{ $p['slug'] }}?ref=0534768" title="เปิดหน้า SalePage"><i data-lucide="external-link"></i></a>
                 <button type="button" class="ibtn" title="คัดลอกลิงก์"><i data-lucide="copy"></i></button>
                 <button type="button" class="ibtn" title="{{ $p['status'] === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}"><i data-lucide="power"></i></button>
                 <a href="{{ route('salepage_setting.edit', $p['id']) }}" class="ibtn main" title="แก้ไข"><i data-lucide="pencil"></i></a>

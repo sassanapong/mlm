@@ -53,4 +53,17 @@ class SalePageSettingController extends Controller
             'mode' => 'edit', 'page' => $page, 'products' => $this->mockProducts(),
         ]);
     }
+
+    // ตัวอย่างหน้ารายการคำสั่งซื้อหลังบ้านเมื่อมีออเดอร์ Type = SalePage ปนอยู่
+    public function ordersMock()
+    {
+        $orders = [
+            ['id' => 2051, 'code' => 'SP2612060003', 'user' => '-', 'name' => 'สมหญิง ใจงาม', 'pay' => 'transfer', 'total' => 650, 'date' => '06/12/2569 13:42', 'type' => 'salepage', 'system' => 'SalePage', 'status' => 'รอตรวจสอบสลิป', 'st' => 'wait', 'ref' => '0534768', 'offer' => 'ชุด B (2 ห่อ)'],
+            ['id' => 2050, 'code' => 'SP2612060002', 'user' => '-', 'name' => 'วิชัย สุขสบาย', 'pay' => 'payso', 'total' => 950, 'date' => '06/12/2569 11:08', 'type' => 'salepage', 'system' => 'SalePage', 'status' => 'ชำระแล้ว · รอจัดส่ง', 'st' => 'paid', 'ref' => '0534768', 'offer' => 'ชุดสุดคุ้ม (4 ห่อ)'],
+            ['id' => 2049, 'code' => '2612060007', 'user' => '6135984', 'name' => 'สมภพ หลวงวงศ์', 'pay' => 'e-wallet', 'total' => 4500, 'date' => '06/12/2569 10:15', 'type' => 'pv', 'system' => 'Web', 'status' => 'ชำระแล้ว · รอจัดส่ง', 'st' => 'paid', 'ref' => null, 'offer' => null],
+            ['id' => 2048, 'code' => 'SP2612050001', 'user' => '-', 'name' => 'นภา พรหมมา', 'pay' => 'payso', 'total' => 400, 'date' => '05/12/2569 20:31', 'type' => 'salepage', 'system' => 'SalePage', 'status' => 'จัดส่งแล้ว', 'st' => 'sent', 'ref' => '0412233', 'offer' => 'ชุด A (1 ห่อ)'],
+            ['id' => 2047, 'code' => '2612050012', 'user' => '0534768', 'name' => 'MDK Company', 'pay' => 'e-wallet', 'total' => 15000, 'date' => '05/12/2569 16:02', 'type' => 'hold', 'system' => 'Web', 'status' => 'จัดส่งแล้ว', 'st' => 'sent', 'ref' => null, 'offer' => null],
+        ];
+        return view('backend/salepage_setting/orders_mock', ['orders' => $orders]);
+    }
 }

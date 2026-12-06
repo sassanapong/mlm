@@ -156,6 +156,7 @@
                         <label class="form-label mt-4">รูปแบบลิงก์ Affiliate (สมาชิกแต่ละคน)</label>
                         <div class="p-3 bg-slate-50 rounded text-sm"><code>/sp/{{ $page['slug'] ?? 'your-slug' }}?ref=<span class="text-primary">รหัสสมาชิก</span></code>
                             <div class="text-xs text-slate-500 mt-1">ระบบบันทึกรหัสผู้แชร์ลงออเดอร์ เพื่อใช้คำนวณโบนัส (ขั้นถัดไป)</div></div>
+                        <div class="mt-4"><a class="btn btn-outline-primary" target="_blank" href="/sp/{{ $page['slug'] ?? 'peem-coffee-plus' }}?ref=0534768">ดูหน้า SalePage (ตัวอย่าง) <i data-lucide="external-link" class="w-4 h-4 ml-2"></i></a></div>
                         <label class="form-label mt-4">ตัวอย่างลิงก์ของสมาชิก 0534768</label>
                         <input class="form-control" readonly value="http://localhost:8080/sp/{{ $page['slug'] ?? 'your-slug' }}?ref=0534768">
                     </div>
@@ -190,27 +191,24 @@ function toast(m){ if (window.Swal) Swal.fire({toast:true, position:'top-end', t
 /* ───────── บล็อกเนื้อหา ───────── */
 const BLOCK_META = {
   video:{label:'วิดีโอ', icon:'video'}, text:{label:'ข้อความ', icon:'type'},
-  carousel:{label:'สไลด์รูป', icon:'image'}, guarantee:{label:'รับประกัน', icon:'shield-check'},
-  offers:{label:'โปรโมชัน (ตายตัว)', icon:'tag'}
+  carousel:{label:'สไลด์รูป', icon:'image'}, guarantee:{label:'รับประกัน', icon:'shield-check'}
 };
 function blockBody(type, d){
   if (type==='video') return `<label class="form-label text-xs">ลิงก์วิดีโอ</label><input class="form-control b-url" value="${esc(d.url)}" placeholder="https://youtu.be/...">`;
   if (type==='carousel') return `<div class="text-xs text-slate-500 mb-2">รูปสไลด์ (ลากเรียงได้ในเวอร์ชันจริง)</div><div class="flex gap-2 overflow-x-auto b-thumbs">${Array.from({length:d.n||6},(_,i)=>`<div class="w-16 h-16 bg-slate-200 rounded flex items-center justify-center text-xs text-slate-500 shrink-0">${i+1}</div>`).join('')}<button type="button" class="w-16 h-16 border-2 border-dashed rounded text-slate-400 shrink-0 b-addimg">+</button></div>`;
-  if (type==='offers') return `<div class="text-xs text-slate-500">แสดงเซตจากแท็บ "เซตโปรโมชัน" — ย้ายตำแหน่งได้ ลบไม่ได้</div>`;
   return `<label class="form-label text-xs">หัวข้อ</label><input class="form-control b-title mb-2" value="${esc(d.title)}"><textarea class="b-sn">${d.body||''}</textarea>`;
 }
 function addBlock(type, d){
   d = d || {}; const m = BLOCK_META[type];
   const el = document.createElement('div');
-  el.className = 'blk' + (type==='offers' ? ' fixed' : ''); el.dataset.type = type;
+  el.className = 'blk'; el.dataset.type = type;
   el.innerHTML = `<div class="blk-head">
       <span class="blk-handle" draggable="true"><i data-lucide="grip-vertical" class="w-5 h-5"></i></span>
       <i data-lucide="${m.icon}" class="w-4 h-4 text-slate-500"></i><span class="font-medium">${m.label}</span>
-      ${type==='offers' ? '<i data-lucide="lock" class="w-4 h-4 text-amber-500"></i>' : ''}
       <span class="ml-auto flex items-center gap-1">
         <button type="button" class="p-1 text-slate-400 hover:text-slate-700 b-up" title="ขึ้น"><i data-lucide="chevron-up" class="w-4 h-4"></i></button>
         <button type="button" class="p-1 text-slate-400 hover:text-slate-700 b-down" title="ลง"><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
-        ${type==='offers' ? '' : '<button type="button" class="p-1 text-danger b-del" title="ลบ"><i data-lucide="trash-2" class="w-4 h-4"></i></button>'}
+        <button type="button" class="p-1 text-danger b-del" title="ลบ"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
       </span></div>
     <div class="blk-body">${blockBody(type, d)}</div>`;
   document.getElementById('blocks').appendChild(el);
@@ -247,13 +245,13 @@ document.getElementById('blocks').addEventListener('dragend', () => {
 
 /* ───────── เซตโปรโมชัน (การ์ด) ───────── */
 const SEED = [
-  {name:'ชุด A', pid:101, qty:1, price:350, ship:'add', badge:'', on:true},
-  {name:'ชุด B', pid:101, qty:2, price:600, ship:'add', badge:'ขายดี', on:true},
+  {name:'ชุด A', pid:101, qty:1, price:350, ship:'flat', badge:'', on:true},
+  {name:'ชุด B', pid:101, qty:2, price:600, ship:'flat', badge:'ขายดี', on:true},
   {name:'ชุดสุดคุ้ม', pid:101, qty:4, price:950, ship:'free', badge:'สุดคุ้ม', on:true},
 ];
 const prodOpts = sel => PRODUCTS.map(p=>`<option value="${p.id}" ${p.id==sel?'selected':''}>${esc(p.name)} (฿${baht(p.retail)})</option>`).join('');
 function addOffer(o){
-  o = (o && o.name) ? o : {name:'ชุดใหม่', pid:101, qty:1, price:350, ship:'add', badge:'', on:true};
+  o = (o && o.name) ? o : {name:'ชุดใหม่', pid:101, qty:1, price:350, ship:'flat', badge:'', on:true};
   const c = document.createElement('div'); c.className = 'ocard'; c.dataset.ship = o.ship;
   c.innerHTML = `
    <div class="ocard-head">
@@ -275,10 +273,10 @@ function addOffer(o){
      <div class="c6 l3">
        <label class="form-label text-xs">ส่วนลดเทียบปลีก</label><div class="form-control bg-slate-50 o-disc"></div></div>
      <div class="c12 l6">
-       <label class="form-label text-xs">ค่าจัดส่ง</label>
+       <label class="form-label text-xs">ค่าจัดส่งของเซตนี้ (ตั้งตามโปร ไม่ใช้สูตรเดิม)</label>
        <div class="flex items-center gap-3 flex-wrap">
-         <div class="seg o-seg"><button type="button" data-v="add">เก็บเพิ่มตามระบบ</button><button type="button" data-v="free">ส่งฟรี</button><button type="button" data-v="flat">ค่าคงที่</button></div>
-         <input type="number" min="0" class="form-control o-flat" style="width:100px; display:none" value="50" placeholder="฿">
+         <div class="seg o-seg"><button type="button" data-v="flat">เก็บค่าส่ง</button><button type="button" data-v="free">ส่งฟรี</button></div>
+         <input type="number" min="0" class="form-control o-flat" style="width:110px" value="50" placeholder="฿"><span class="o-flatlbl text-slate-500 text-sm">บาท / ออเดอร์</span>
        </div></div>
    </div>`;
   document.getElementById('offers').appendChild(c);
@@ -296,7 +294,7 @@ function offersData(){
             on:c.querySelector('.o-on').checked, ship:c.dataset.ship, flat:+c.querySelector('.o-flat').value||0};
   });
 }
-function shipText(o){ return o.ship==='free' ? 'ส่งฟรี!' : o.ship==='flat' ? `+ ค่าส่ง ${baht(o.flat)}฿` : '+ ค่าจัดส่ง'; }
+function shipText(o){ return o.ship==='free' ? 'ส่งฟรี!' : `+ ค่าจัดส่ง ${baht(o.flat)} ฿`; }
 function recalc(){
   offersData().forEach(o=>{
     const disc = o.retail - o.price, pct = o.retail ? Math.round(disc/o.retail*100) : 0;
@@ -305,7 +303,7 @@ function recalc(){
     o.c.querySelector('.o-disc').innerHTML = disc>0 ? `<span class="text-success font-medium">−฿${baht(disc)} (${pct}%)</span>` : disc===0 ? '<span class="text-slate-400">ไม่มีส่วนลด</span>' : '<span class="text-danger font-medium">แพงกว่าปลีก!</span>';
     o.c.querySelector('.o-pill').innerHTML = disc<0 ? '<span class="pill bad">ราคาสูงกว่าปลีก</span>' : disc>0 ? `<span class="pill ok">ลด ${pct}%</span>` : '<span class="pill zero">ราคาปลีก</span>';
     o.c.querySelectorAll('.o-seg button').forEach(b=>b.classList.toggle('on', b.dataset.v===o.ship));
-    o.c.querySelector('.o-flat').style.display = o.ship==='flat' ? '' : 'none';
+    o.c.querySelector('.o-flat').style.display = o.ship==='flat' ? '' : 'none'; o.c.querySelector('.o-flatlbl').style.display = o.ship==='flat' ? '' : 'none';
   });
   renderPreview();
 }
@@ -314,17 +312,18 @@ function recalc(){
 function renderPreview(){
   const pv = document.getElementById('pv'); if (!pv) return;
   let h = `<div class="pv-head"><span>Peem Coffee Plus</span><span class="pv-cta">${esc(document.getElementById('f-cta').value||'ดูโปรโมชัน')}</span></div>`;
+  const list = offersData().filter(o=>o.on);
+  const offersHtml = `<div class="pv-offers"><h4>โปรโมชัน Peem Coffee Plus</h4>` + (list.length ? list.map(o=>`<div class="pv-offer ${o.badge?'hot':''}">${o.badge?`<span class="tag">${esc(o.badge)}</span>`:''}<div><b>${esc(o.name)}</b> · ${o.qty} ห่อ</div><div><span class="pv-price">${baht(o.price)} บาท</span> ${o.retail>o.price?`<s class="text-slate-400">${baht(o.retail)}</s>`:''} <span class="text-slate-500">${shipText(o)}</span></div><span class="pv-buy">สั่งซื้อ</span></div>`).join('') : '<div class="text-slate-400 text-xs">ยังไม่มีเซตที่แสดง</div>') + `</div>`;
+  let offersDone = false;
   document.querySelectorAll('#blocks .blk').forEach(b=>{
     const t = b.dataset.type;
+    if (t==='guarantee' && !offersDone){ h += offersHtml; offersDone = true; }
     if (t==='video') h += `<div class="pv-video"><div class="pv-play">▶</div>${esc(b.querySelector('.b-url')?.value ? 'วิดีโอเปิดหน้า' : 'ยังไม่ได้ใส่ลิงก์วิดีโอ')}</div>`;
     else if (t==='text'){ const sn=b.querySelector('.b-sn'); const body = $.fn.summernote && sn ? $(sn).summernote('code') : (sn?.value||''); h += `<div class="pv-text"><h4>${esc(b.querySelector('.b-title')?.value)}</h4><div class="body">${body}</div></div>`; }
     else if (t==='carousel'){ const n=b.querySelectorAll('.b-thumbs > div').length; h += `<div class="pv-slide">สไลด์รูป 1/${n}<div class="pv-dots">${'<i></i>'.repeat(Math.min(n,6))}</div></div>`; }
     else if (t==='guarantee'){ const sn=b.querySelector('.b-sn'); const body = $.fn.summernote && sn ? $(sn).summernote('code') : (sn?.value||''); h += `<div class="pv-guar"><b>${esc(b.querySelector('.b-title')?.value)}</b>${body}</div>`; }
-    else if (t==='offers'){
-      const list = offersData().filter(o=>o.on);
-      h += `<div class="pv-offers"><h4>โปรโมชัน Peem Coffee Plus</h4>` + (list.length ? list.map(o=>`<div class="pv-offer ${o.badge?'hot':''}">${o.badge?`<span class="tag">${esc(o.badge)}</span>`:''}<div><b>${esc(o.name)}</b> · ${o.qty} ห่อ</div><div><span class="pv-price">${baht(o.price)} บาท</span> ${o.retail>o.price?`<s class="text-slate-400">${baht(o.retail)}</s>`:''} <span class="text-slate-500">${shipText(o)}</span></div><span class="pv-buy">สั่งซื้อ</span></div>`).join('') : '<div class="text-slate-400 text-xs">ยังไม่มีเซตที่แสดง</div>') + `</div>`;
-    }
   });
+  if (!offersDone) h += offersHtml;
   pv.innerHTML = h;
 }
 document.getElementById('f-cta').addEventListener('input', renderPreview);
@@ -339,11 +338,10 @@ document.querySelectorAll('.sp-tab').forEach(t=>t.addEventListener('click',()=>{
 addBlock('video', {url:'https://youtu.be/xxxxxxxx'});
 addBlock('text', {title:'มารู้จักโรคไม่ติดต่อเรื้อรัง (NCDs)', body:'<p>วันนี้คุณอาจรู้สึกสบายดี แต่จำได้ไหมว่าวัดความดันหรือตรวจน้ำตาลในเลือดครั้งล่าสุดเมื่อไหร่?</p>'});
 addBlock('carousel', {n:6});
-addBlock('offers');
 addBlock('guarantee', {title:'ท้าให้ลอง เห็นผลเมื่อใช้อย่างต่อเนื่อง', body:'<p>ยินดีคืนเงินเต็มจำนวน หากใช้แล้วไม่พอใจ</p>'});
 SEED.forEach(o => addOffer(o));
 @else
-addBlock('video', {url:''}); addBlock('offers'); addOffer();
+addBlock('video', {url:''}); addOffer();
 @endif
 refreshIcons(); renderPreview();
 </script>

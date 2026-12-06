@@ -135,6 +135,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // BEGIN SalePage Setting (MOCKUP)
     Route::get('salepage_setting', 'Backend\SalePageSettingController@index')->name('salepage_setting');
+    Route::get('salepage_setting/orders_mock', 'Backend\SalePageSettingController@ordersMock')->name('salepage_setting.orders_mock');
     Route::get('salepage_setting/create', 'Backend\SalePageSettingController@create')->name('salepage_setting.create');
     Route::get('salepage_setting/{id}/edit', 'Backend\SalePageSettingController@edit')->name('salepage_setting.edit');
     // END SalePage Setting
