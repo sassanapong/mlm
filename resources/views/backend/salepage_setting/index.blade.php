@@ -3,18 +3,55 @@
 @endsection
 @section('css')
 <style>
-    .st-tab { padding: .45rem .95rem; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer; font-size: .875rem; }
-    .st-tab.on { background: rgb(var(--color-primary)); color: #fff; border-color: rgb(var(--color-primary)); }
-    .st-tab small { opacity: .75; margin-left: .25rem; }
-    .sp-row { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid #f1f5f9; }
-    .sp-row:last-child { border-bottom: 0; }
-    .sp-thumb { width: 72px; height: 72px; border-radius: .75rem; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 1.4rem; }
-    .sp-meta { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; font-size: .8rem; color: #64748b; margin-top: .35rem; }
-    .sp-meta span { display: inline-flex; align-items: center; gap: .3rem; }
-    .sp-badge { font-size: .72rem; padding: .15rem .6rem; border-radius: 999px; font-weight: 600; }
-    .sp-badge.active { background: #dcfce7; color: #15803d; } .sp-badge.draft { background: #f1f5f9; color: #475569; } .sp-badge.ended { background: #fee2e2; color: #b91c1c; }
-    .sp-actions { display: flex; gap: .4rem; }
-    @media (max-width: 720px) { .sp-row { grid-template-columns: 56px minmax(0,1fr); } .sp-actions { grid-column: 1 / -1; } .sp-thumb { width: 56px; height: 56px; } }
+    .pg-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-top:.5rem; }
+    .pg-head h2 { font-size:1.35rem; font-weight:700; color:#0f172a; line-height:1.2; }
+    .pg-head p { color:#64748b; font-size:.85rem; margin-top:.15rem; }
+
+    .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; margin-top:1.25rem; }
+    .kpi { background:#fff; border-radius:.9rem; padding:1.1rem 1.25rem; display:flex; align-items:center; gap:1rem; box-shadow:0 1px 2px rgba(15,23,42,.05); border:1px solid #eef2f6; }
+    .kpi-ic { width:48px; height:48px; border-radius:.8rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .kpi-ic svg { width:24px; height:24px; }
+    .kpi-ic.g { background:#e7f5ee; color:#0f7a4d; } .kpi-ic.v { background:#efe8fb; color:#6d3fc0; } .kpi-ic.a { background:#fdf1d9; color:#b86e00; } .kpi-ic.b { background:#e3effd; color:#1d63c7; }
+    .kpi-n { font-size:1.65rem; font-weight:700; line-height:1.1; color:#0f172a; }
+    .kpi-l { font-size:.8rem; color:#64748b; margin-top:.2rem; }
+
+    .panel { background:#fff; border-radius:.9rem; margin-top:1.25rem; border:1px solid #eef2f6; box-shadow:0 1px 2px rgba(15,23,42,.05); overflow:hidden; }
+    .toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding:1rem 1.25rem; border-bottom:1px solid #eef2f6; }
+    .st-tabs { display:inline-flex; background:#f1f5f9; border-radius:.7rem; padding:.25rem; gap:.15rem; }
+    .st-tab { padding:.4rem .95rem; border-radius:.5rem; color:#475569; font-size:.85rem; font-weight:500; cursor:pointer; background:transparent; border:0; }
+    .st-tab small { margin-left:.35rem; background:#e2e8f0; border-radius:999px; padding:.05rem .45rem; font-size:.7rem; }
+    .st-tab.on { background:#fff; color:rgb(var(--color-primary)); box-shadow:0 1px 3px rgba(15,23,42,.12); font-weight:600; }
+    .st-tab.on small { background:rgb(var(--color-primary)); color:#fff; }
+    .search { position:relative; width:280px; max-width:100%; }
+    .search svg { position:absolute; left:.8rem; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#94a3b8; }
+    .search input { width:100%; padding-left:2.4rem; }
+
+    .cols { display:grid; grid-template-columns:minmax(0,1fr) 360px 150px; gap:1rem; padding:.6rem 1.25rem; font-size:.72rem; letter-spacing:.03em; color:#94a3b8; background:#f8fafc; border-bottom:1px solid #eef2f6; }
+    .cols .nums, .sp-nums { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; }
+    .sp-row { display:grid; grid-template-columns:minmax(0,1fr) 360px 150px; gap:1rem; align-items:center; padding:1rem 1.25rem; border-bottom:1px solid #f1f5f9; transition:background .12s; }
+    .sp-row:last-of-type { border-bottom:0; }
+    .sp-row:hover { background:#fafbfd; }
+    .sp-main { display:flex; align-items:center; gap:1rem; min-width:0; }
+    .sp-thumb { width:64px; height:64px; border-radius:.9rem; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; position:relative; }
+    .sp-thumb svg { width:28px; height:28px; opacity:.95; }
+    .sp-title { font-weight:600; font-size:1rem; color:#0f172a; }
+    .sp-title:hover { color:rgb(var(--color-primary)); }
+    .sp-slug { display:inline-flex; align-items:center; gap:.3rem; margin-top:.3rem; font-size:.78rem; color:#64748b; background:#f1f5f9; border-radius:.4rem; padding:.1rem .5rem; font-family:ui-monospace,monospace; }
+    .sp-sub { font-size:.76rem; color:#94a3b8; margin-top:.35rem; display:flex; gap:.9rem; flex-wrap:wrap; }
+    .sp-sub span { display:inline-flex; align-items:center; gap:.3rem; } .sp-sub svg { width:13px; height:13px; }
+    .sp-badge { display:inline-flex; align-items:center; gap:.3rem; font-size:.72rem; padding:.15rem .6rem; border-radius:999px; font-weight:600; margin-left:.5rem; vertical-align:middle; }
+    .sp-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+    .sp-badge.active { background:#dcfce7; color:#15803d; } .sp-badge.draft { background:#f1f5f9; color:#64748b; } .sp-badge.ended { background:#fee2e2; color:#b91c1c; }
+    .sp-nums > div { border-left:1px solid #f1f5f9; } .sp-nums > div:first-child { border-left:0; }
+    .sp-nums b { display:block; font-size:1.1rem; font-weight:700; color:#0f172a; } .sp-nums span { font-size:.7rem; color:#94a3b8; }
+    .sp-nums .dim b { color:#cbd5e1; }
+    .sp-actions { display:flex; gap:.4rem; justify-content:flex-end; }
+    .ibtn { width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border-radius:.6rem; border:1px solid #e2e8f0; background:#fff; color:#475569; cursor:pointer; transition:all .12s; }
+    .ibtn:hover { border-color:rgb(var(--color-primary)); color:rgb(var(--color-primary)); background:#f3faf6; }
+    .ibtn.main { background:rgb(var(--color-primary)); color:#fff; border-color:rgb(var(--color-primary)); } .ibtn.main:hover { filter:brightness(1.1); color:#fff; background:rgb(var(--color-primary)); }
+    .ibtn svg { width:16px; height:16px; }
+    @media (max-width:1180px) { .cols { display:none; } .sp-row { grid-template-columns:minmax(0,1fr) auto; } .sp-nums { display:none; } .kpis { grid-template-columns:repeat(2,1fr); } }
+    @media (max-width:640px) { .sp-row { grid-template-columns:1fr; } .sp-actions { justify-content:flex-start; } .kpis { grid-template-columns:1fr; } }
 </style>
 @endsection
 @section('head_text')
@@ -28,62 +65,66 @@
 @section('content')
 @php
     $label = ['active' => 'เปิดใช้งาน', 'draft' => 'ฉบับร่าง', 'ended' => 'สิ้นสุดแล้ว'];
-    $grad = ['active' => 'linear-gradient(135deg,#4b2a7a,#2a1740)', 'draft' => 'linear-gradient(135deg,#94a3b8,#64748b)', 'ended' => 'linear-gradient(135deg,#f87171,#b91c1c)'];
+    $grad = ['active' => 'linear-gradient(135deg,#6d3fc0,#2a1740)', 'draft' => 'linear-gradient(135deg,#a8b3c4,#6b7a90)', 'ended' => 'linear-gradient(135deg,#f08a8a,#b91c1c)'];
     $count = collect($pages)->countBy('status');
 @endphp
-<div class="alert alert-warning-soft show flex items-center mb-4 mt-4" role="alert">
+<div class="alert alert-warning-soft show flex items-center mb-2 mt-4" role="alert">
     <i data-lucide="alert-triangle" class="w-5 h-5 mr-2"></i>
     MOCKUP — ข้อมูลตัวอย่าง ยังไม่ได้เชื่อมฐานข้อมูล
 </div>
 
-<div class="intro-y flex flex-wrap items-center justify-between gap-3 mt-2">
-    <h2 class="text-lg font-medium">รายการ SalePage</h2>
+<div class="pg-head">
+    <div><h2>รายการ SalePage</h2><p>จัดการหน้าขายสำหรับแชร์ผ่าน Line OA / Affiliate และตั้งเซตโปรโมชันของแต่ละหน้า</p></div>
     <a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a>
 </div>
 
-<div class="grid grid-cols-12 gap-4 mt-4">
-    @foreach ([['SalePage ทั้งหมด', count($pages), 'layout-template'], ['เปิดใช้งานอยู่', $count['active'] ?? 0, 'check-circle'], ['ออเดอร์จากลิงก์ (รวม)', collect($pages)->sum('orders'), 'shopping-cart'], ['เข้าชม (รวม)', number_format(collect($pages)->sum('visits')), 'eye']] as $c)
-    <div class="col-span-6 xl:col-span-3 intro-y">
-        <div class="box p-4 flex items-center">
-            <div class="w-11 h-11 rounded-lg bg-primary/10 flex items-center justify-center mr-3"><i data-lucide="{{ $c[2] }}" class="w-6 h-6 text-primary"></i></div>
-            <div><div class="text-2xl font-medium leading-none">{{ $c[1] }}</div><div class="text-slate-500 text-sm mt-1">{{ $c[0] }}</div></div>
-        </div>
+<div class="kpis">
+    @foreach ([['SalePage ทั้งหมด', count($pages), 'layout-template', 'v'], ['เปิดใช้งานอยู่', $count['active'] ?? 0, 'check-circle', 'g'], ['ออเดอร์จากลิงก์ (รวม)', number_format(collect($pages)->sum('orders')), 'shopping-cart', 'a'], ['เข้าชม (รวม)', number_format(collect($pages)->sum('visits')), 'eye', 'b']] as $c)
+    <div class="kpi">
+        <div class="kpi-ic {{ $c[3] }}"><i data-lucide="{{ $c[2] }}"></i></div>
+        <div><div class="kpi-n">{{ $c[1] }}</div><div class="kpi-l">{{ $c[0] }}</div></div>
     </div>
     @endforeach
 </div>
 
-<div class="intro-y box mt-5">
-    <div class="p-4 flex flex-wrap gap-3 items-center justify-between border-b border-slate-200/60">
-        <div class="flex flex-wrap gap-2" id="stTabs">
+<div class="panel">
+    <div class="toolbar">
+        <div class="st-tabs" id="stTabs">
             <button type="button" class="st-tab on" data-s="all">ทั้งหมด<small>{{ count($pages) }}</small></button>
             @foreach ($label as $k => $v)
             <button type="button" class="st-tab" data-s="{{ $k }}">{{ $v }}<small>{{ $count[$k] ?? 0 }}</small></button>
             @endforeach
         </div>
-        <input type="text" id="q" class="form-control w-64" placeholder="ค้นหาชื่อ / slug...">
+        <div class="search"><i data-lucide="search"></i><input type="text" id="q" class="form-control" placeholder="ค้นหาชื่อ หรือ slug..."></div>
     </div>
+    <div class="cols"><div>SalePage</div><div class="nums"><div>เซตโปร</div><div>เข้าชม</div><div>ออเดอร์</div><div>Conv.</div></div><div></div></div>
     <div id="list">
         @foreach ($pages as $p)
+        @php
+            $noRange = $p['start'] === '-' && $p['end'] === '-';
+            $range = $noRange ? 'ไม่กำหนดช่วงเวลา' : ($p['start'] === '-' ? 'ถึง ' . $p['end'] : $p['start'] . ' – ' . ($p['end'] === '-' ? 'ไม่จำกัด' : $p['end']));
+            $conv = $p['visits'] > 0 ? round($p['orders'] / $p['visits'] * 100, 1) . '%' : '–';
+            $dim = $p['visits'] == 0 ? 'dim' : '';
+        @endphp
         <div class="sp-row" data-s="{{ $p['status'] }}" data-text="{{ mb_strtolower($p['name'] . ' ' . $p['slug']) }}">
-            <div class="sp-thumb" style="background: {{ $grad[$p['status']] }}">{{ mb_substr($p['name'], 0, 1) }}</div>
-            <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('salepage_setting.edit', $p['id']) }}" class="font-medium text-base hover:text-primary">{{ $p['name'] }}</a>
-                    <span class="sp-badge {{ $p['status'] }}">{{ $label[$p['status']] }}</span>
-                </div>
-                <div class="text-xs text-slate-500 mt-1"><code>/sp/{{ $p['slug'] }}</code></div>
-                <div class="sp-meta">
-                    <span><i data-lucide="tag" class="w-3.5 h-3.5"></i>{{ $p['offers'] }} เซตโปร</span>
-                    <span><i data-lucide="calendar" class="w-3.5 h-3.5"></i>{{ $p['start'] }} – {{ $p['end'] }}</span>
-                    <span><i data-lucide="eye" class="w-3.5 h-3.5"></i>{{ number_format($p['visits']) }} เข้าชม</span>
-                    <span><i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i>{{ number_format($p['orders']) }} ออเดอร์</span>
-                    <span><i data-lucide="clock" class="w-3.5 h-3.5"></i>แก้ไข {{ $p['updated'] }}</span>
+            <div class="sp-main">
+                <div class="sp-thumb" style="background: {{ $grad[$p['status']] }}"><i data-lucide="layout-template"></i></div>
+                <div class="min-w-0">
+                    <div><a href="{{ route('salepage_setting.edit', $p['id']) }}" class="sp-title">{{ $p['name'] }}</a><span class="sp-badge {{ $p['status'] }}">{{ $label[$p['status']] }}</span></div>
+                    <div class="sp-slug"><i data-lucide="link" style="width:12px;height:12px"></i>/sp/{{ $p['slug'] }}</div>
+                    <div class="sp-sub"><span><i data-lucide="calendar"></i>{{ $range }}</span><span><i data-lucide="clock"></i>แก้ไข {{ $p['updated'] }}</span></div>
                 </div>
             </div>
+            <div class="sp-nums {{ $dim }}">
+                <div><b>{{ $p['offers'] }}</b><span>เซต</span></div>
+                <div><b>{{ number_format($p['visits']) }}</b><span>ครั้ง</span></div>
+                <div><b>{{ number_format($p['orders']) }}</b><span>ออเดอร์</span></div>
+                <div><b>{{ $conv }}</b><span>ปิดการขาย</span></div>
+            </div>
             <div class="sp-actions">
-                <a href="{{ route('salepage_setting.edit', $p['id']) }}" class="btn btn-sm btn-outline-primary"><i data-lucide="edit" class="w-4 h-4 mr-1"></i>แก้ไข</a>
-                <button type="button" class="btn btn-sm btn-outline-secondary" title="คัดลอกลิงก์"><i data-lucide="link" class="w-4 h-4"></i></button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" title="{{ $p['status'] === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}"><i data-lucide="power" class="w-4 h-4"></i></button>
+                <button type="button" class="ibtn" title="คัดลอกลิงก์"><i data-lucide="copy"></i></button>
+                <button type="button" class="ibtn" title="{{ $p['status'] === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}"><i data-lucide="power"></i></button>
+                <a href="{{ route('salepage_setting.edit', $p['id']) }}" class="ibtn main" title="แก้ไข"><i data-lucide="pencil"></i></a>
             </div>
         </div>
         @endforeach
