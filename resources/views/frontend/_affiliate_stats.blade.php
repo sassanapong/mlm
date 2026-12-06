@@ -48,7 +48,7 @@
   .afs-you { display:inline-block; background:#e8b85a; color:#2a1747; border-radius:6px; padding:0 .4rem; font-size:.68rem; font-weight:800; margin-left:.2rem; }
   .afs-vcards { display:grid; grid-template-columns:repeat(3,1fr); gap:.6rem; }
   .afs-vcards > div { background:#faf7ff; border-radius:12px; padding:.7rem .9rem; } .afs-vcards small { color:#7a6a94; font-size:.76rem; display:block; } .afs-vcards b { font-size:1.35rem; color:#3b1f63; } .afs-vcards b span { font-size:.76rem; font-weight:600; color:#7a6a94; margin-left:.25rem; }
-  .afs-bar { height:6px; background:#e3f5e9; border-radius:99px; margin-top:.3rem; max-width:220px; } .afs-bar i { display:block; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80); border-radius:99px; }
+  .afs-meter { height:6px; background:#e3f5e9; border-radius:99px; margin-top:.3rem; max-width:220px; } .afs-meter i { display:block; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80); border-radius:99px; }
   .afs-empty { padding:1.4rem 0; text-align:center; color:#9a8db3; font-size:.86rem; }
   .afs-scroll { overflow-x:auto; }
   @media (max-width:991.98px){ .afs-cards{grid-template-columns:1fr 1fr;} .afs-grid{grid-template-columns:1fr;} }
@@ -131,7 +131,7 @@
         <thead><tr><th>ช่องทาง</th><th class="r">คน</th><th class="r">ครั้ง</th><th class="r">ออเดอร์</th></tr></thead>
         <tbody>
         @foreach($byChannel as $c)
-          <tr><td><b>{{ \App\Support\LinkVisit::label($c->channel) }}</b><div class="afs-bar"><i style="width:{{ round($c->people * 100 / $maxP) }}%"></i></div></td>
+          <tr><td><b>{{ \App\Support\LinkVisit::label($c->channel) }}</b><div class="afs-meter"><i style="width:{{ round($c->people * 100 / $maxP) }}%"></i></div></td>
             <td class="r">{{ number_format($c->people) }}</td><td class="r">{{ number_format($c->views) }}</td>
             <td class="r">{{ number_format($ordersByChannel[$c->channel]['orders'] ?? 0) }}</td></tr>
         @endforeach
