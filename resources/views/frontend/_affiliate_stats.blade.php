@@ -1,0 +1,183 @@
+@php
+    $stText = function ($o) {
+        $s = (int) $o->order_status_id_fk;
+        if ($s === 5) return ['ชำระแล้ว รอจัดส่ง', 'paid'];
+        if ($s === 6) return ['กำลังจัดส่ง', 'ship'];
+        if ($s === 7) return ['จัดส่งเรียบร้อย', 'ok'];
+        if ($s === 1) return [$o->pay_type === 'transfer' ? 'รอตรวจสลิป' : 'รอชำระ', 'wait'];
+        if ($s === 8) return ['ยกเลิก', 'bad'];
+        return ['ไม่สำเร็จ', 'bad'];
+    };
+    $mask = function ($n) { $n = trim((string) $n); return $n === '' ? '-' : $n; };
+@endphp
+<style>
+  .afs { margin-top:1rem; }
+  .afs-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.8rem; }
+  .afs-head h4 { margin:0; font-size:1.15rem; font-weight:800; color:#2a1747; }
+  .afs-seg { display:inline-flex; background:#efe9f8; border-radius:999px; padding:.2rem; gap:.1rem; }
+  .afs-seg a { padding:.3rem .85rem; border-radius:999px; font-size:.8rem; color:#5b4a78; text-decoration:none; font-weight:600; }
+  .afs-seg a.on { background:#3b1f63; color:#fff; }
+  .afs-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; }
+  .afs-card { background:#fff; border-radius:14px; padding:1rem 1.1rem; border:1px solid #eadff7; box-shadow:0 6px 16px -12px rgba(59,31,99,.5); }
+  .afs-card small { color:#7a6a94; font-size:.78rem; display:block; }
+  .afs-card b { display:block; font-size:1.55rem; line-height:1.25; color:#3b1f63; margin-top:.2rem; }
+  .afs-card b span { font-size:.8rem; font-weight:600; color:#7a6a94; margin-left:.25rem; }
+  .afs-card.gold { background:linear-gradient(135deg,#fff7e3,#fbe6b0); border-color:#efd18a; } .afs-card.gold b { color:#7a4b00; }
+  .afs-card.soft { background:#faf7ff; border-style:dashed; } .afs-card.soft b { font-size:1rem; color:#8d7fa6; font-weight:700; }
+  .afs-grid { display:grid; grid-template-columns:1.25fr 1fr; gap:.8rem; margin-top:.8rem; }
+  .afs-box { background:#fff; border-radius:14px; border:1px solid #eadff7; padding:1rem 1.1rem; overflow:hidden; }
+  .afs-box h5 { margin:0 0 .15rem; font-weight:800; color:#2a1747; font-size:1rem; } .afs-box p { color:#7a6a94; font-size:.78rem; margin:0 0 .6rem; }
+  .afs-tbl { width:100%; border-collapse:collapse; font-size:.82rem; }
+  .afs-tbl th { color:#7a6a94; font-weight:600; font-size:.74rem; text-align:left; padding:.4rem .4rem; border-bottom:1px solid #eee6f8; white-space:nowrap; }
+  .afs-tbl td { padding:.55rem .4rem; border-bottom:1px solid #f4effa; vertical-align:middle; }
+  .afs-tbl th, .afs-tbl td { text-align:left !important; } .afs-tbl .r { text-align:right !important; white-space:nowrap; }
+  .afs-tbl tr.me td { background:#fff8e6; font-weight:700; }
+  .afs-pill { display:inline-block; border-radius:999px; padding:.1rem .6rem; font-size:.72rem; font-weight:700; }
+  .afs-pill.paid { background:#dbeafe; color:#1d4ed8; } .afs-pill.ship { background:#ede9fe; color:#6d28d9; } .afs-pill.ok { background:#dcfce7; color:#15803d; } .afs-pill.wait { background:#fff1d6; color:#b45309; } .afs-pill.bad { background:#fee2e2; color:#b91c1c; }
+  .afs-rk { display:inline-flex; width:1.6rem; height:1.6rem; align-items:center; justify-content:center; border-radius:50%; background:#efe9f8; color:#3b1f63; font-weight:800; font-size:.78rem; }
+  .afs-rk.t1 { background:#e8b85a; color:#2a1747; } .afs-rk.t2 { background:#d9dde6; color:#2a1747; } .afs-rk.t3 { background:#e7b48d; color:#2a1747; }
+  .afs-mem { display:flex; align-items:center; gap:.6rem; } .afs-mem img { width:38px; height:38px; flex:0 0 38px; border-radius:50%; object-fit:cover; background:#efe9f8; border:2px solid #fff; box-shadow:0 0 0 1px #e2d3f4; }
+  .afs-mem b { color:#2a1747; font-size:.85rem; } .afs-mem small { display:block; color:#7a6a94; font-size:.76rem; line-height:1.3; }
+  .afs-pos { display:inline-block; background:#3b1f63; color:#f3cd7a; border-radius:6px; padding:0 .45rem; font-size:.68rem; font-weight:700; margin-left:.2rem; vertical-align:middle; }
+  .afs-you { display:inline-block; background:#e8b85a; color:#2a1747; border-radius:6px; padding:0 .4rem; font-size:.68rem; font-weight:800; margin-left:.2rem; }
+  .afs-empty { padding:1.4rem 0; text-align:center; color:#9a8db3; font-size:.86rem; }
+  .afs-scroll { overflow-x:auto; }
+  @media (max-width:991.98px){ .afs-cards{grid-template-columns:1fr 1fr;} .afs-grid{grid-template-columns:1fr;} }
+</style>
+<div class="afs">
+  <div class="afs-head">
+    <h4>ข้อมูลของฉัน</h4>
+    <div class="afs-seg">@foreach($ranges as $k => $label)<a href="{{ route('salepage_affiliate', ['range' => $k]) }}" class="{{ $range === (string) $k ? 'on' : '' }}">{{ $label }}</a>@endforeach</div>
+  </div>
+
+  <div class="afs-cards">
+    <div class="afs-card"><small>คำสั่งซื้อจากลิงก์ของฉัน</small><b>{{ number_format($stat->orders ?? 0) }}<span>ออเดอร์</span></b></div>
+    <div class="afs-card gold"><small>ยอดขายที่ชำระแล้ว</small><b>฿{{ number_format($stat->paid_total ?? 0) }}<span>{{ number_format($stat->paid_orders ?? 0) }} ออเดอร์</span></b></div>
+    <div class="afs-card"><small>รอชำระ / รอตรวจสลิป</small><b>{{ number_format($stat->waiting ?? 0) }}<span>ออเดอร์</span></b></div>
+    <div class="afs-card soft"><small>โบนัส Affiliate</small><b>รอกำหนดอัตรา</b></div>
+  </div>
+
+  <div class="afs-grid">
+    <div class="afs-box">
+      <h5>คำสั่งซื้อ</h5><p>ออเดอร์ที่เข้ามาจากลิงก์ของคุณ กดแถวเพื่อดูรายละเอียด</p>
+      @if($myOrders->isEmpty())
+        <div class="afs-empty">ยังไม่มีคำสั่งซื้อในช่วงนี้ ลองแชร์ลิงก์ให้เพื่อนหรือลูกค้าได้เลย</div>
+      @else
+      <select id="afsStatus" class="afs-sel"><option value="">ทุกสถานะ</option><option>รอชำระ</option><option>รอตรวจสลิป</option><option>ชำระแล้ว รอจัดส่ง</option><option>กำลังจัดส่ง</option><option>จัดส่งเรียบร้อย</option><option>ไม่สำเร็จ</option><option>ยกเลิก</option></select>
+      <div class="afs-scroll"><table class="afs-tbl" id="afsOrders">
+        <thead><tr><th>วันที่</th><th>รหัสคำสั่งซื้อ</th><th>เซต</th><th>ผู้ซื้อ</th><th class="r">ยอดชำระ</th><th>สถานะ</th></tr></thead>
+        <tbody>
+        @foreach($myOrders as $k => $o)
+          @php [$lb, $cl] = $stText($o); $snap = json_decode($o->offer_snapshot, true); @endphp
+          <tr class="afs-row" data-k="{{ $k }}"><td data-order="{{ strtotime($o->created_at) }}">{{ date('d/m/y H:i', strtotime($o->created_at)) }}</td><td>{{ $o->code_order }}</td>
+            <td><span class="afs-offer">@if($o->offer_image)<img src="{{ $o->offer_image }}" alt="">@else<i class="afs-noimg"></i>@endif<span>{{ $snap['offer']['name'] ?? '-' }}</span></span></td><td>{{ $mask($o->name) }}</td>
+            <td class="r" data-order="{{ $o->total_price }}">฿{{ number_format($o->total_price) }}</td><td><span class="afs-pill {{ $cl }}">{{ $lb }}</span></td></tr>
+        @endforeach
+        </tbody></table></div>
+      @endif
+    </div>
+
+    <div class="afs-box">
+      <h5>อันดับผู้แชร์ Top 20</h5><p>จัดอันดับจากยอดขายที่ชำระแล้วของ SalePage</p>
+      @if($rank->isEmpty())
+        <div class="afs-empty">ยังไม่มีอันดับในช่วงนี้</div>
+      @else
+      <div class="afs-scroll"><table class="afs-tbl">
+        <thead><tr><th>#</th><th>สมาชิก</th><th class="r">ออเดอร์</th><th class="r">ยอดขาย</th></tr></thead>
+        <tbody>
+        @foreach($rank as $i => $r)
+          @php $nm = $rankNames[$r->ref_user_name] ?? null; @endphp
+          <tr class="{{ $r->ref_user_name === $ref ? 'me' : '' }}">
+            <td><span class="afs-rk {{ $i < 3 ? 't'.($i+1) : '' }}">{{ $i + 1 }}</span></td>
+            <td><div class="afs-mem">
+              <img src="{{ $nm && $nm->profile_img ? asset('profile_customer/' . $nm->profile_img) : asset('frontend/images/man.png') }}" alt="" onerror="this.onerror=null;this.src='{{ asset('frontend/images/man.png') }}'">
+              <div><b>{{ $r->ref_user_name }}</b>@if($r->ref_user_name === $ref) <span class="afs-you">คุณ</span>@endif @if($nm && $nm->qualification_id)<span class="afs-pos">{{ $nm->qualification_id }}</span>@endif
+                <small>{{ $nm ? $mask($nm->name . ' ' . $nm->last_name) : '' }}</small></div></div></td>
+            <td class="r">{{ number_format($r->orders) }}</td><td class="r">฿{{ number_format($r->total) }}</td></tr>
+        @endforeach
+        </tbody></table></div>
+      @endif
+    </div>
+  </div>
+</div>
+
+@if(!$myOrders->isEmpty())
+@php
+    $detail = $myOrders->map(function ($o) use ($stText, $mask) {
+        [$lb, $cl] = $stText($o); $snap = json_decode($o->offer_snapshot, true) ?: [];
+        return [
+            'code' => $o->code_order, 'date' => date('d/m/Y H:i', strtotime($o->created_at)), 'status' => $lb, 'cls' => $cl,
+            'offer' => $snap['offer']['name'] ?? '-', 'img' => $o->offer_image, 'buyer' => $mask($o->name), 'tel' => $o->tel, 'address' => $o->full_address,
+            'pay' => $o->pay_type === 'transfer' ? 'โอนเงิน (แนบสลิป)' : 'PaySo', 'lines' => $snap['lines'] ?? [],
+            'sum' => (float) $o->sum_price, 'ship' => (float) $o->shipping_price, 'total' => (float) $o->total_price, 'pv' => (int) $o->pv_total,
+            'tracking' => $o->tracking_no,
+        ];
+    })->values();
+@endphp
+<div class="modal fade" id="afsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content" style="border-radius:16px;overflow:hidden">
+    <div class="modal-header" style="background:linear-gradient(120deg,#1b0f2e,#3b1f63);color:#fff">
+      <div><h5 class="modal-title mb-0" id="afsM-code"></h5><small id="afsM-date" style="color:#d9cdee"></small></div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="ปิด"></button>
+    </div>
+    <div class="modal-body" id="afsM-body"></div>
+  </div></div>
+</div>
+<style>
+  #afsOrders thead th { background:#f3ecfb; color:#3b1f63; font-weight:700; font-size:.8rem; padding:.7rem .6rem; border-bottom:2px solid #e2d3f4; white-space:nowrap; }
+  #afsOrders thead th:first-child { border-radius:10px 0 0 10px; } #afsOrders thead th:last-child { border-radius:0 10px 10px 0; }
+  #afsOrders tbody td { padding:.7rem .6rem; font-size:.85rem; }
+  #afsOrders thead th.sorting, #afsOrders thead th.sorting_asc, #afsOrders thead th.sorting_desc { padding-right:1.5rem; }
+  #afsOrders thead th.sorting:before, #afsOrders thead th.sorting:after, #afsOrders thead th.sorting_asc:before, #afsOrders thead th.sorting_asc:after, #afsOrders thead th.sorting_desc:before, #afsOrders thead th.sorting_desc:after { right:.5rem; font-size:.7em; }
+  #afsOrders_wrapper .afs-bar { display:flex; gap:.6rem; align-items:center; margin-bottom:.7rem; flex-wrap:wrap; }
+  #afsOrders_wrapper .afs-bar .dataTables_filter { flex:1; min-width:180px; margin:0; text-align:left; }
+  #afsOrders_wrapper .afs-bar .dataTables_filter label { display:block; margin:0; }
+  #afsOrders_wrapper .afs-bar input[type=search] { width:100%; margin:0; border:1px solid #d9cdee; border-radius:9px; padding:.4rem .7rem; font-size:.85rem; }
+  .afs-sel { border:1px solid #d9cdee; border-radius:9px; padding:.4rem .7rem; font-size:.85rem; background:#fff; color:#3b1f63; min-width:140px; }
+  #afsOrders_wrapper .afs-foot { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.5rem; margin-top:.7rem; }
+  #afsOrders_wrapper .dataTables_paginate .page-item.active .page-link { background:#3b1f63; border-color:#3b1f63; color:#fff; }
+  #afsOrders_wrapper .dataTables_paginate .page-link { color:#3b1f63; font-size:.8rem; }
+  .afs-row { cursor:pointer; } .afs-row:hover td { background:#faf6ff; }
+  #afsOrders_wrapper .dataTables_filter, #afsOrders_wrapper .dataTables_info { font-size:.78rem; }
+  #afsOrders_wrapper .row { margin:0; } #afsOrders_wrapper input[type=search] { font-size:.82rem; }
+  .afsm-row { display:flex; justify-content:space-between; gap:1rem; padding:.4rem 0; border-bottom:1px solid #f1ebf8; font-size:.88rem; }
+  .afsm-row span:first-child { color:#7a6a94; } .afsm-row.tot { font-weight:800; font-size:1rem; color:#3b1f63; border-bottom:0; }
+  .afs-offer { display:flex; align-items:center; gap:.55rem; } .afs-offer img, .afs-offer .afs-noimg { width:44px; height:44px; flex:0 0 44px; border-radius:9px; object-fit:cover; background:#efe9f8; }
+  .afsm-offer { display:flex; align-items:center; gap:.8rem; margin-bottom:.5rem; padding:.6rem; background:#faf7ff; border-radius:12px; }
+  .afsm-offer img { width:84px; height:84px; object-fit:cover; border-radius:10px; flex:0 0 84px; } .afsm-offer small { display:block; color:#7a6a94; font-size:.76rem; } .afsm-offer b { color:#3b1f63; font-size:1rem; }
+  .afsm-addr span:last-child { text-align:right; max-width:70%; }
+  .afsm-h { font-weight:700; color:#2a1747; margin:.9rem 0 .2rem; font-size:.9rem; }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var rows = @json($detail), baht = function (n) { return '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 }); };
+  var esc = function (t) { var d = document.createElement('div'); d.textContent = t == null ? '' : t; return d.innerHTML; };
+  var dt = $('#afsOrders').DataTable({ dom: '<"afs-bar"f>t<"afs-foot"ip>', order: [[0, 'desc']], pageLength: 10, lengthChange: false, autoWidth: false,
+    language: { search: '', searchPlaceholder: 'ค้นหารหัส / เซต / ผู้ซื้อ', zeroRecords: 'ไม่พบคำสั่งซื้อ', info: 'แสดง _START_–_END_ จาก _TOTAL_ รายการ', infoEmpty: '', infoFiltered: '(กรองจาก _MAX_)', paginate: { previous: 'ก่อนหน้า', next: 'ถัดไป' } } });
+  $('#afsStatus').prependTo($('#afsOrders_wrapper .afs-bar'));
+  $('#afsStatus').on('change', function () { dt.column(5).search(this.value ? '^' + this.value + '$' : '', true, false).draw(); });
+  $('#afsOrders tbody').on('click', 'tr.afs-row', function () {
+    var o = rows[$(this).data('k')]; if (!o) return;
+    $('#afsM-code').text(o.code); $('#afsM-date').text(o.date);
+    var h = (o.img ? '<div class="afsm-offer"><img src="' + esc(o.img) + '" alt=""><div><small>เซตโปรโมชันที่ซื้อ</small><b>' + esc(o.offer) + '</b></div></div>' : '')
+      + '<div class="afsm-row"><span>สถานะ</span><span class="afs-pill ' + o.cls + '">' + esc(o.status) + '</span></div>'
+      + '<div class="afsm-row"><span>เซตโปรโมชัน</span><span>' + esc(o.offer) + '</span></div>'
+      + '<div class="afsm-h">ข้อมูลผู้ซื้อ</div>'
+      + '<div class="afsm-row"><span>ชื่อ</span><span>' + esc(o.buyer) + '</span></div>'
+      + '<div class="afsm-row"><span>เบอร์โทร</span><span>' + (o.tel ? '<a href="tel:' + esc(String(o.tel).replace(/[^0-9+]/g, '')) + '">' + esc(o.tel) + '</a>' : '-') + '</span></div>'
+      + '<div class="afsm-row afsm-addr"><span>ที่อยู่จัดส่ง</span><span>' + esc(o.address || '-') + '</span></div>'
+      + '<div class="afsm-row"><span>ช่องทางชำระ</span><span>' + esc(o.pay) + '</span></div>';
+    if (o.tracking) h += '<div class="afsm-row"><span>เลขพัสดุ</span><span>' + esc(o.tracking) + '</span></div>';
+    h += '<div class="afsm-h">สินค้าในออเดอร์</div>';
+    o.lines.forEach(function (l) { h += '<div class="afsm-row"><span>' + esc(l.name) + '</span><span>x ' + esc(l.qty) + '</span></div>'; });
+    h += '<div class="afsm-h">ยอดชำระ</div>'
+      + '<div class="afsm-row"><span>ราคาเซต</span><span>' + baht(o.sum) + '</span></div>'
+      + '<div class="afsm-row"><span>ค่าจัดส่ง</span><span>' + (o.ship > 0 ? baht(o.ship) : 'ส่งฟรี') + '</span></div>'
+      + '<div class="afsm-row tot"><span>รวม</span><span>' + baht(o.total) + '</span></div>'
+      + '<div class="afsm-row"><span>PV ที่บันทึกไว้</span><span>' + o.pv.toLocaleString('th-TH') + '</span></div>';
+    $('#afsM-body').html(h);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('afsModal')).show();
+  });
+});
+</script>
+@endif

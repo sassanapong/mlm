@@ -32,7 +32,79 @@ class SalePageAffiliateController extends Controller
         ]);
         $pages = SalePage::where('status', 'active')->orderBy('id', 'desc')->get()->filter->isLive()->values();
 
-        return view('frontend/salepage_affiliate', ['form' => $form, 'saved' => (bool) $aff, 'pages' => $pages, 'ref' => $me->user_name]);
+        return view('frontend/salepage_affiliate', ['form' => $form, 'saved' => (bool) $aff, 'pages' => $pages, 'ref' => $me->user_name] + $this->stats($me->user_name, request('range')));
+    }
+
+    // ข้อมูลออเดอร์ที่เข้ามาจากลิงก์ของสมาชิก + อันดับผู้แชร์ (นับเฉพาะออเดอร์ SalePage)
+    private function stats($ref, $range)
+    {
+        $ranges = ['7' => '7 วัน', '30' => '30 วัน', 'month' => 'เดือนนี้', 'all' => 'ทั้งหมด'];
+        $range = isset($ranges[$range]) ? $range : 'all';
+        $from = null;
+        if ($range === '7' || $range === '30') {
+            $from = now()->subDays((int) $range)->startOfDay();
+        } elseif ($range === 'month') {
+            $from = now()->startOfMonth();
+        }
+        $base = function () use ($from) {
+            $q = \DB::table('db_orders')->where('order_source', 'salepage');
+            return $from ? $q->where('created_at', '>=', $from) : $q;
+        };
+        $paidIds = [5, 6, 7];
+
+        $mine = $base()->where('ref_user_name', $ref);
+        $sum = (clone $mine)->selectRaw('count(*) as orders,
+            sum(case when order_status_id_fk in (5,6,7) then 1 else 0 end) as paid_orders,
+            sum(case when order_status_id_fk in (5,6,7) then total_price else 0 end) as paid_total,
+            sum(case when order_status_id_fk in (5,6,7) then pv_total else 0 end) as pv_paid,
+            sum(case when order_status_id_fk = 1 then 1 else 0 end) as waiting')->first();
+
+        $orders = (clone $mine)->orderByDesc('id')->limit(500)
+            ->get(['code_order', 'created_at', 'name', 'total_price', 'shipping_price', 'sum_price', 'pv_total', 'order_status_id_fk', 'pay_type', 'offer_snapshot', 'province_id', 'district_id', 'tambon_id', 'tracking_no', 'tel', 'house_no', 'moo', 'road', 'zipcode', 'salepage_offer_id']);
+        $offerImg = \DB::table('salepage_offers')->whereIn('id', $orders->pluck('salepage_offer_id')->unique())->pluck('image', 'id');
+        $prov = \DB::table('address_provinces')->whereIn('province_id', $orders->pluck('province_id')->unique())->pluck('province_name', 'province_id');
+        $dist = \DB::table('address_districts')->whereIn('district_id', $orders->pluck('district_id')->unique())->pluck('district_name', 'district_id');
+        $tamb = \DB::table('address_tambons')->whereIn('tambon_id', $orders->pluck('tambon_id')->unique())->pluck('tambon_name', 'tambon_id');
+        $orders->each(function ($o) use ($prov, $dist, $tamb, $offerImg) {
+            $o->offer_image = !empty($offerImg[$o->salepage_offer_id]) ? url($offerImg[$o->salepage_offer_id]) : null;
+            $o->province_name = $prov[$o->province_id] ?? '-';
+            $parts = array_filter([
+                $o->house_no ? 'เลขที่ ' . $o->house_no : null,
+                $o->moo ? 'หมู่ ' . $o->moo : null,
+                $o->road ? 'ถนน ' . $o->road : null,
+                isset($tamb[$o->tambon_id]) ? 'ต.' . $tamb[$o->tambon_id] : null,
+                isset($dist[$o->district_id]) ? 'อ.' . $dist[$o->district_id] : null,
+                isset($prov[$o->province_id]) ? 'จ.' . $prov[$o->province_id] : null,
+                $o->zipcode,
+            ]);
+            $o->full_address = implode(' ', $parts);
+        });
+
+        $rank = $base()->whereIn('order_status_id_fk', $paidIds)->whereNotNull('ref_user_name')
+            ->groupBy('ref_user_name')
+            ->selectRaw('ref_user_name, count(*) as orders, sum(total_price) as total')
+            ->orderByDesc('total')->limit(20)->get();
+        $names = \DB::table('customers')->whereIn('user_name', $rank->pluck('ref_user_name'))->get(['user_name', 'name', 'last_name', 'profile_img', 'qualification_id'])->keyBy('user_name');
+
+        return ['stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
+    }
+
+    // QR Code (SVG) ของลิงก์ตัวเอง — ทำจากรหัสสมาชิกที่ล็อกอินเท่านั้น
+    public function qr($id)
+    {
+        $me = Auth::guard('c_user')->user();
+        $page = SalePage::where('status', 'active')->find((int) $id);
+        if (!$page || !$page->isLive()) {
+            abort(404);
+        }
+        $url = url('/sp/' . $page->slug) . '?ref=' . rawurlencode($me->user_name);
+        $writer = new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(
+            new \BaconQrCode\Renderer\RendererStyle\RendererStyle(512, 2),
+            new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+        ));
+        $svg = $writer->writeString($url, 'UTF-8', \BaconQrCode\Common\ErrorCorrectionLevel::M());
+
+        return response($svg, 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'private, max-age=300']);
     }
 
     public function save(Request $rs)
@@ -40,11 +112,11 @@ class SalePageAffiliateController extends Controller
         $me = Auth::guard('c_user')->user();
         $d = $rs->validate([
             'display_name' => 'nullable|string|max:100',
-            'phone' => ['nullable', 'regex:/^[0-9+\-\s]{9,20}$/'],
+            'phone' => ['nullable', 'regex:/^[0-9]{9,10}$/'],
             'line_id' => ['nullable', 'regex:/^@?[A-Za-z0-9._-]{1,59}$/'],
             'note' => 'nullable|string|max:150',
         ], [
-            'phone.regex' => 'เบอร์โทรไม่ถูกต้อง (ตัวเลข 9–20 หลัก)',
+            'phone.regex' => 'เบอร์โทรไม่ถูกต้อง (ตัวเลขเท่านั้น 9–10 หลัก)',
             'line_id.regex' => 'LINE ID ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข . _ - (ขึ้นต้นด้วย @ ได้)',
         ]);
 

@@ -47,7 +47,7 @@
 
     /* phone preview (ธีมเดียวกับต้นแบบลูกค้า: ม่วงเข้ม/ทอง) */
     .phone-wrap { position: sticky; top: 1rem; }
-    .phone { width: 320px; margin: 0 auto; border: 9px solid #1e293b; border-radius: 34px; overflow: hidden; background: #fff; box-shadow: 0 20px 40px -12px rgba(0,0,0,.35); }
+    .phone { width: 320px; margin: 0 0 0 auto; border: 9px solid #1e293b; border-radius: 34px; overflow: hidden; background: #fff; box-shadow: 0 20px 40px -12px rgba(0,0,0,.35); }
     .phone-screen { height: 560px; overflow-y: auto; scrollbar-width: thin; background: #fbf8ff; }
     .pv-head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; background: #2a1740; color: #fff; padding: .55rem .8rem; font-weight: 700; font-size: 13px; }
     .pv-cta { background: #f2c879; color: #3b2300; font-size: 11px; padding: .25rem .6rem; border-radius: .5rem; font-weight: 700; }
@@ -170,11 +170,6 @@
                         <label class="form-label mt-4">ตัวอย่างลิงก์ของสมาชิก 0534768</label>
                         <input class="form-control" readonly id="refLink" value="">
                     </div>
-                    <div class="col-span-12 lg:col-span-5">
-                        <label class="form-label">QR Code (สำหรับไวนิล/แผ่นพับ)</label>
-                        <div class="w-40 h-40 border rounded flex items-center justify-center text-slate-400">QR</div>
-                        <div class="text-xs text-slate-500 mt-2">ขั้นแรกใช้ลิงก์กลาง · ขั้นถัดไปสร้าง QR ต่อสมาชิก</div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -183,7 +178,7 @@
     {{-- ขวา: ตัวอย่างมือถือ (อยู่ทุกแท็บ) --}}
     <div class="col-span-12 xl:col-span-4 intro-y">
         <div class="phone-wrap">
-            <div class="text-center text-slate-500 text-xs mb-2">ตัวอย่างบนมือถือ (อัปเดตสด)</div>
+            <div class="text-right text-slate-500 text-xs mb-2" style="width:320px;margin-left:auto">ตัวอย่างบนมือถือ (อัปเดตสด)</div>
             <div class="phone"><div class="phone-screen" id="pv"></div></div>
         </div>
     </div>

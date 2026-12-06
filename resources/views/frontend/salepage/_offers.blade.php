@@ -16,7 +16,11 @@
         </div>
       </div>
     </div>
+    @if($ref || $preview)
     <a class="btn {{ $best ? 'gold' : '' }}" href="{{ route('salepage.checkout', $page['slug']) }}?offer={{ $o['id'] }}{{ $preview ? '&preview=1' : '' }}">สั่งซื้อ {{ $o['name'] }}</a>
+    @else
+    <span class="btn" style="opacity:.55;cursor:not-allowed">สั่งซื้อผ่านลิงก์สมาชิกเท่านั้น</span>
+    @endif
   </div>
   @empty
   <div class="offer" style="text-align:center;color:#8b7fa3">ยังไม่มีโปรโมชัน</div>

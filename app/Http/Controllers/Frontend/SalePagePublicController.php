@@ -33,10 +33,17 @@ class SalePagePublicController extends Controller
     {
         $key = 'sp_ref_' . $page->id;
         $ref = (string) $rs->query('ref', '');
-        if ($ref !== '' && preg_match('/^[A-Za-z0-9_-]{1,50}$/', $ref)) {
+        if ($ref !== '' && preg_match('/^[A-Za-z0-9_-]{1,50}$/', $ref)
+            && DB::table('customers')->where('user_name', $ref)->exists()) {
             session([$key => $ref]);
         }
-        return session($key);
+        // ซื้อได้เฉพาะลิงก์ที่มีรหัสสมาชิกจริง (ต้องตามได้ว่าบิลมาจากสมาชิกคนไหน)
+        $saved = session($key);
+        if ($saved && !DB::table('customers')->where('user_name', $saved)->exists()) {
+            session()->forget($key);
+            return null;
+        }
+        return $saved;
     }
 
     public function show(Request $rs, $slug)
@@ -61,7 +68,7 @@ class SalePagePublicController extends Controller
         $ref = $this->ref($rs, $page);
         $data = SalePageService::publicData($page);
         $offer = collect($data['offers'])->firstWhere('id', (int) $rs->query('offer'));
-        if (!$offer) {
+        if (!$offer || (!$ref && !$preview)) {
             return redirect()->route('salepage.show', $slug);
         }
         return view('frontend/salepage/checkout', ['page' => $data, 'offer' => $offer, 'ref' => $ref, 'preview' => $preview]);
@@ -75,6 +82,9 @@ class SalePagePublicController extends Controller
             return response()->json(['status' => 'fail', 'message' => 'โหมด preview สั่งซื้อไม่ได้'], 422);
         }
         $ref = $this->ref($rs, $page);
+        if (!$ref) {
+            return response()->json(['status' => 'fail', 'message' => 'สั่งซื้อได้เฉพาะลิงก์ที่แชร์โดยสมาชิก กรุณาขอลิงก์จากผู้แนะนำของคุณ'], 422);
+        }
         $method = $rs->input('method') === 'slip' ? 'slip' : 'payso';
 
         $rules = [

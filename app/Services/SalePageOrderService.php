@@ -42,12 +42,14 @@ class SalePageOrderService
         $allowed = collect(SalePageService::products())->keyBy('id');
         $lines = [];
         $retailSum = 0;
+        $pvTotal = 0; // PV ตามสินค้า (บันทึกไว้อ้างอิง ยังไม่นำไปคำนวณ)
         foreach ($qtyByProduct as $pid => $qty) {
             $p = $allowed->get($pid);
             if (!$p || $qty < 1) {
                 return ['status' => 'fail', 'message' => 'สินค้าบางรายการในเซตนี้ไม่พร้อมจำหน่าย กรุณาติดต่อผู้ขาย'];
             }
-            $lines[] = ['id' => $pid, 'name' => $p['name'], 'qty' => $qty, 'retail' => $p['retail']];
+            $lines[] = ['id' => $pid, 'name' => $p['name'], 'qty' => $qty, 'retail' => $p['retail'], 'pv' => (int) $p['pv']];
+            $pvTotal = ($pvTotal ?? 0) + (int) $p['pv'] * $qty;
             $retailSum += $p['retail'] * $qty;
         }
 
@@ -76,7 +78,8 @@ class SalePageOrderService
         $snapshot = [
             'page' => ['id' => $page->id, 'name' => $page->name, 'slug' => $page->slug],
             'offer' => ['id' => $offer->id, 'name' => $offer->name, 'price' => $price, 'ship_mode' => $offer->ship_mode, 'ship_fee' => $ship],
-            'lines' => array_map(function ($l) { return ['product_id' => $l['id'], 'name' => $l['name'], 'qty' => $l['qty'], 'retail' => $l['retail']]; }, $lines),
+            'lines' => array_map(function ($l) { return ['product_id' => $l['id'], 'name' => $l['name'], 'qty' => $l['qty'], 'retail' => $l['retail'], 'pv' => $l['pv']]; }, $lines),
+            'pv_total' => $pvTotal,
             'retail_sum' => $retailSum,
         ];
 
@@ -94,7 +97,7 @@ class SalePageOrderService
             'shipping_free' => $ship == 0 ? 1 : 0,
             'total_price' => $total,
             'quantity' => array_sum(array_column($lines, 'qty')),
-            'pv_total' => 0,
+            'pv_total' => $pvTotal,
             'name' => $buyer['name'],
             'tel' => $buyer['tel'],
             'email' => $buyer['email'] ?: null,
@@ -136,8 +139,8 @@ class SalePageOrderService
                     'amt' => $l['qty'],
                     'selling_price' => round($l['line_total'] / $l['qty'], 2),
                     'total_price' => $l['line_total'],
-                    'pv' => 0,
-                    'total_pv' => 0,
+                    'pv' => $l['pv'],
+                    'total_pv' => $l['pv'] * $l['qty'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);

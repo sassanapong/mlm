@@ -31,6 +31,7 @@ class HomeController extends Controller
     $data = array(
       'News' => $News,
       'allSalePreviewTotalPv' => $allSalePreviewTotalPv,
+      'spPages' => \App\SalePage::where('status', 'active')->orderBy('id', 'desc')->get()->filter->isLive()->values(),
     );
     return view('frontend/home', $data);
   }

@@ -172,6 +172,7 @@ Route::get('join/{sponsor?}/{type?}', 'Frontend\PublicRegisterController@index')
 
 // SalePage: สมาชิกตั้งข้อมูลติดต่อผู้แชร์
 Route::get('salepage_affiliate', 'Frontend\SalePageAffiliateController@index')->name('salepage_affiliate');
+Route::get('salepage_affiliate/qr/{id}', 'Frontend\SalePageAffiliateController@qr')->name('salepage_affiliate.qr');
 Route::post('salepage_affiliate', 'Frontend\SalePageAffiliateController@save')->name('salepage_affiliate.save');
 
 Route::get('RegisterUrlSetting', 'Frontend\RegisterUrlController@index')->name('RegisterUrlSetting');

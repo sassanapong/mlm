@@ -687,6 +687,7 @@
                     </div>
                 </div>
             </div>
+            @include('frontend/_home_affiliate')
             <div class="row">
                 <div class="col-md-12">
                     <div class="card card-box borderR10 mb-2 mb-md-0">
