@@ -19,6 +19,7 @@
 @endsection
 
 @section('css')
+    @include('backend.orders_list._ol_style')
     <style>
         .btn-warning {
             color: #000 !important;
@@ -31,8 +32,10 @@
 
         .date_start,
         .date_end {
-            width: 70%;
+            width: 100%;
         }
+
+
     </style>
 @endsection
 
@@ -41,89 +44,105 @@
 
             <h2 class="text-lg font-medium mr-auto mt-2">รายการ คำสั่งซื้อ</h2>
 
+            @if(session('success'))<div class="alert alert-success-soft show flex items-center mb-2 mt-4" role="alert">{{ session('success') }}</div>@endif
+            @if(session('error'))<div class="alert alert-danger-soft show flex items-center mb-2 mt-4" role="alert">{{ session('error') }}</div>@endif
+            @if(isset($slip_pending) && $slip_pending->isNotEmpty())
+            <div class="box p-5 mt-4" style="border:1px solid #fcd9a0;background:#fffaf0">
+                <div class="font-medium text-base">ออเดอร์ SalePage รอตรวจสอบสลิป <span class="text-warning">({{ $slip_pending->count() }})</span></div>
+                <div class="text-slate-500 text-xs mb-3">ผู้ซื้อทั่วไปที่โอนเงินแนบสลิป เมื่ออนุมัติแล้วออเดอร์จะเข้ารายการคำสั่งซื้อด้านล่างเพื่อจัดส่ง</div>
+                <div class="overflow-x-auto"><table class="table table-sm">
+                    <thead><tr><th>รหัส</th><th>ผู้สั่งซื้อ</th><th>เซต / ผู้แชร์</th><th class="text-right">ยอด</th><th>วันที่</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach($slip_pending as $o)
+                        <tr>
+                            <td class="font-medium">{{ $o->code_order }}</td>
+                            <td>{{ $o->name }}<div class="text-xs text-slate-500">{{ $o->tel }}</div></td>
+                            <td>{{ $o->offer_name }}<div class="text-xs text-slate-500">@if($o->ref_user_name)ผู้แชร์ {{ $o->ref_user_name }}@else - @endif</div></td>
+                            <td class="text-right">{{ number_format($o->total_price, 2) }}</td>
+                            <td>{{ date('d/m/Y H:i', strtotime($o->created_at)) }}</td>
+                            <td class="text-right"><button type="button" class="btn btn-warning btn-sm js-slip"
+                                data-code="{{ $o->code_order }}" data-img="{{ asset($o->file_slip) }}" data-name="{{ $o->name }}"
+                                data-total="{{ number_format($o->total_price, 2) }}" data-at="{{ $o->transfer_money_datetime ? date('d/m/Y H:i', strtotime($o->transfer_money_datetime)) : '-' }}">ตรวจสลิป</button></td>
+                        </tr>
+                    @endforeach
+                    </tbody></table></div>
+            </div>
+            <div id="slipModal" style="position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem">
+                <div style="background:#fff;border-radius:1rem;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:1.2rem">
+                    <h3 class="font-bold text-lg" id="sm-title">ตรวจสอบสลิป</h3>
+                    <img id="sm-img" src="" alt="สลิป" style="width:100%;max-height:60vh;object-fit:contain;background:#f1f5f9;border-radius:.6rem;margin-top:.6rem">
+                    <div id="sm-meta" style="font-size:.88rem;color:#475569;margin:.7rem 0;line-height:1.7"></div>
+                    <form method="post" id="sm-form" style="display:flex;gap:.6rem;justify-content:flex-end;flex-wrap:wrap">
+                        @csrf
+                        <input type="hidden" name="note" id="sm-note">
+                        <button type="button" class="btn btn-outline-secondary" id="sm-close">ปิด</button>
+                        <button type="button" class="btn btn-outline-danger" id="sm-reject">ไม่ผ่าน</button>
+                        <button type="button" class="btn btn-warning" id="sm-approve">ยอดตรง อนุมัติ</button>
+                    </form>
+                </div>
+            </div>
+            @endif
+
             <div class="grid grid-cols-12 gap-5">
                 <div class="col-span-12 ">
 
-                    <div class="intro-y col-span-12 flex flex-wrap sm:flex-nowrap items-center mt-4 gap-4">
-                        <!-- วันที่เริ่มต้นและสิ้นสุด -->
-                        <div class="flex items-center gap-2">
-                            <div>
-                                <label for="date_start" class="block text-sm font-medium text-gray-700">วันที่เริ่มต้น</label>
+                    <div class="ol-panel intro-y mt-4">
+                        <div class="ol-filters">
+                            <div class="ol-f">
+                                <label>วันที่เริ่มต้น</label>
                                 <input type="date" name="date_start" class="form-control myCustom date_start" value="{{ date('Y-m-01') }}">
                             </div>
-                            <div>
-                                <label for="date_end" class="block text-sm font-medium text-gray-700">วันที่สิ้นสุด</label>
+                            <div class="ol-f">
+                                <label>วันที่สิ้นสุด</label>
                                 <input type="date" name="date_end" class="form-control myCustom date_end" value="{{ date('Y-m-t') }}">
                             </div>
+                            <div class="ol-f ol-grow">
+                                <label>รหัสผู้ซื้อ</label>
+                                <div class="ol-inp"><i data-lucide="user" class="w-4 h-4"></i><input type="text" name="user_name" class="form-control myLike" placeholder="เช่น 0534768" autocomplete="off"></div>
+                            </div>
+                            <div class="ol-f ol-grow">
+                                <label>เลขออเดอร์</label>
+                                <div class="ol-inp"><i data-lucide="search" class="w-4 h-4"></i><input type="text" name="code_order" class="form-control myLike" placeholder="เช่น SP2612060001" autocomplete="off"></div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary ol-reset" id="olReset"><i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i> ล้างตัวกรอง</button>
                         </div>
-                    
-                        <!-- รหัสผู้ซื้อ -->
-                        <div>
-                            <label for="user_name" class="block text-sm font-medium text-gray-700">รหัสผู้ซื้อ</label>
-                            <input type="text" name="user_name" class="form-control myLike" value="">
+                        <div class="ol-quick">
+                            <span>ช่วงเวลา</span>
+                            <button type="button" class="ol-chip" data-range="today">วันนี้</button>
+                            <button type="button" class="ol-chip" data-range="7">7 วันล่าสุด</button>
+                            <button type="button" class="ol-chip" data-range="month">เดือนนี้</button>
+                            <button type="button" class="ol-chip" data-range="lastmonth">เดือนที่แล้ว</button>
                         </div>
-
-                        <div>
-                            <label for="user_name" class="block text-sm font-medium text-gray-700">CodeOrder</label>
-                            <input type="text" name="code_order" class="form-control myLike" value="">
-                        </div>
-                    
-            
                     </div>
-                    
-                    <!-- ส่วน Import ไฟล์เอกสาร (อยู่คนละบรรทัด) -->
-                    <div class="intro-y col-span-12 mt-4">
-                        <!-- ส่วน Import ไฟล์เอกสาร -->
-                        <form id="importorder" method="post" enctype="multipart/form-data" class="flex items-center gap-2 mb-4">
-                            @csrf
-                            <div>
-                                <small class="text-danger excel_err _err"></small>
-                                <input name="excel" type="file" class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-green-50 file:text-green-700 hover:file:bg-green-100">
-                            </div>
-                            <button type="submit" class="btn btn-outline-primary btn-sm">Import</button>
-                        </form>
-                    
-                        <!-- ส่วนอื่นๆ -->
-                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-4">
-                            <!-- Export -->
-                            <div>
-                                <a class="btn btn-outline-pending orderexport btn-sm">Export</a>
-                            </div>
-                    
-                            <!-- เรียงลำดับขนส่ง -->
-                            <div>
-                                <a class="btn btn-sm btn-pending tracking_no_sort" target="_blank">เรียงลำดับขนส่ง</a>
-                            </div>
-                    
-                            <!-- Dropdown ออกใบปะหน้า -->
+
+                    <div class="ol-panel intro-y mt-3 ol-tools">
+                        <div class="ol-tool-group">
+                            <a class="btn btn-sm btn-outline-pending orderexport"><i data-lucide="download" class="w-4 h-4 mr-1"></i> Export</a>
+                            <a class="btn btn-sm btn-pending tracking_no_sort" target="_blank"><i data-lucide="arrow-down-up" class="w-4 h-4 mr-1"></i> เรียงลำดับขนส่ง</a>
                             <div class="dropdown">
-                                <p class="dropdown-toggle btn-sm btn btn-primary" aria-expanded="false" data-tw-toggle="dropdown">
-                                    ออกใบปะหน้า
-                                </p>
+                                <button type="button" class="dropdown-toggle btn btn-sm btn-primary" aria-expanded="false" data-tw-toggle="dropdown"><i data-lucide="printer" class="w-4 h-4 mr-1"></i> ออกใบปะหน้า</button>
                                 <div class="dropdown-menu">
                                     <ul class="dropdown-content">
                                         <li>
-                                            <p class="dropdown-item report_pdf" data-type="all">
-                                                <i data-lucide="truck" class="w-4 h-4 mr-2"></i>
-                                                ทั้งหมด
-                                            </p>
+                                            <p class="dropdown-item report_pdf" data-type="all"><i data-lucide="truck" class="w-4 h-4 mr-2"></i> ทั้งหมด</p>
                                             @foreach ($Shipping_type as $val)
-                                                <p class="dropdown-item report_pdf" data-type="{{ $val->name }}">
-                                                    <i data-lucide="truck" class="w-4 h-4 mr-2"></i>
-                                                    {{ $val->name }}
-                                                </p>
+                                                <p class="dropdown-item report_pdf" data-type="{{ $val->name }}"><i data-lucide="truck" class="w-4 h-4 mr-2"></i> {{ $val->name }}</p>
                                             @endforeach
                                         </li>
                                     </ul>
                                 </div>
                             </div>
-                    
-                            <!-- ใบรายละเอียดสินค้าหลายใบ -->
-                            <div>
-                                <a class="btn btn-primary all_bill btn-sm" target="_blank">ใบรายละเอียดสินค้าหลายใบ</a>
-                            </div>
+                            <a class="btn btn-sm btn-primary all_bill" target="_blank"><i data-lucide="files" class="w-4 h-4 mr-1"></i> ใบรายละเอียดสินค้าหลายใบ</a>
                         </div>
+                        <form id="importorder" method="post" enctype="multipart/form-data" class="ol-import">
+                            @csrf
+                            <label class="ol-file"><i data-lucide="upload" class="w-4 h-4 mr-1"></i><span id="olFileName">เลือกไฟล์ Import</span>
+                                <input name="excel" type="file" id="olFile" hidden></label>
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Import</button>
+                            <small class="text-danger excel_err _err"></small>
+                        </form>
                     </div>
+
                     <div class="overflow-x-auto">
                         <div class="table-responsive">
                     <table id="table_orders" class="table table-report">
@@ -462,4 +481,32 @@
             });
         }
     </script>
+
+    <script>
+    (function () {
+        var modal = document.getElementById('slipModal'); if (!modal) return;
+        var form = document.getElementById('sm-form'), base = @json(url('admin/salepage_setting/orders')), current = null;
+        document.querySelectorAll('.js-slip').forEach(function (b) { b.addEventListener('click', function () {
+            current = b.dataset.code;
+            document.getElementById('sm-title').textContent = 'ตรวจสอบสลิป ' + current;
+            document.getElementById('sm-img').src = b.dataset.img;
+            var m = document.getElementById('sm-meta'); m.innerHTML = '';
+            [['ผู้สั่งซื้อ', b.dataset.name], ['ยอดที่ต้องได้รับ', '฿' + b.dataset.total], ['วันเวลาที่ผู้ซื้อแจ้งโอน', b.dataset.at]].forEach(function (r) {
+                var d = document.createElement('div'); d.textContent = r[0] + ': ' + r[1]; m.appendChild(d); });
+            modal.style.display = 'flex';
+        }); });
+        document.getElementById('sm-close').onclick = function () { modal.style.display = 'none'; };
+        modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
+        document.getElementById('sm-approve').onclick = function () {
+            Swal.fire({ icon: 'question', title: 'อนุมัติสลิป?', text: 'ออเดอร์จะเข้ารายการคำสั่งซื้อรอจัดส่ง', showCancelButton: true, confirmButtonText: 'อนุมัติ', cancelButtonText: 'ยกเลิก' })
+              .then(function (r) { if (r.isConfirmed) { form.action = base + '/' + current + '/approve'; form.submit(); } });
+        };
+        document.getElementById('sm-reject').onclick = function () {
+            Swal.fire({ title: 'ไม่ผ่านการตรวจสลิป', input: 'text', inputPlaceholder: 'เหตุผล (ถ้ามี)', showCancelButton: true, confirmButtonText: 'ยืนยัน', cancelButtonText: 'ยกเลิก' })
+              .then(function (r) { if (r.isConfirmed) { document.getElementById('sm-note').value = r.value || ''; form.action = base + '/' + current + '/reject'; form.submit(); } });
+        };
+    })();
+    </script>
+
+    @include('backend.orders_list._ol_filter_js')
 @endsection

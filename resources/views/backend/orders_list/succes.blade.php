@@ -15,6 +15,7 @@
 </nav>
 @endsection
 @section('css')
+@include('backend.orders_list._ol_style')
 @endsection
 
 @section('content')
@@ -23,35 +24,35 @@
             <h2 class="text-lg font-medium mr-auto mt-2">รายการ คำสั่งซื้อ</h2>
             <div class="grid grid-cols-12 gap-5">
                 <div class="col-span-12 ">
-                    <div class="intro-y col-span-12 flex flex-wrap sm:flex-nowrap items-center mt-4">
-                        <div class="intro-y col-span-12 flex flex-wrap sm:flex-nowrap items-center mt-4 gap-4">
-                            <!-- วันที่เริ่มต้นและสิ้นสุด -->
-                            <div class="flex items-center gap-2">
-                                <div>
-                                    <label for="date_start" class="block text-sm font-medium text-gray-700">วันที่เริ่มต้น</label>
-                                    <input type="date" name="date_start" class="form-control myCustom date_start" value="{{ date('Y-m-01') }}">
-                                </div>
-                                <div>
-                                    <label for="date_end" class="block text-sm font-medium text-gray-700">วันที่สิ้นสุด</label>
-                                    <input type="date" name="date_end" class="form-control myCustom date_end" value="{{ date('Y-m-t') }}">
-                                </div>
+                    <div class="ol-panel intro-y mt-4">
+                        <div class="ol-filters">
+                            <div class="ol-f">
+                                <label>วันที่เริ่มต้น</label>
+                                <input type="date" name="date_start" class="form-control myCustom date_start" value="{{ date('Y-m-01') }}">
                             </div>
-                        
-                            <!-- รหัสผู้ซื้อ -->
-                            <div>
-                                <label for="user_name" class="block text-sm font-medium text-gray-700">รหัสผู้ซื้อ</label>
-                                <input type="text" name="user_name" class="form-control myLike" value="">
+                            <div class="ol-f">
+                                <label>วันที่สิ้นสุด</label>
+                                <input type="date" name="date_end" class="form-control myCustom date_end" value="{{ date('Y-m-t') }}">
                             </div>
-    
-                            <div>
-                                <label for="user_name" class="block text-sm font-medium text-gray-700">CodeOrder</label>
-                                <input type="text" name="code_order" class="form-control myLike" value="">
+                            <div class="ol-f ol-grow">
+                                <label>รหัสผู้ซื้อ</label>
+                                <div class="ol-inp"><i data-lucide="user" class="w-4 h-4"></i><input type="text" name="user_name" class="form-control myLike" placeholder="เช่น 0534768" autocomplete="off"></div>
                             </div>
-                        
-                
+                            <div class="ol-f ol-grow">
+                                <label>เลขออเดอร์</label>
+                                <div class="ol-inp"><i data-lucide="search" class="w-4 h-4"></i><input type="text" name="code_order" class="form-control myLike" placeholder="เช่น SP2612060001" autocomplete="off"></div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary ol-reset" id="olReset"><i data-lucide="rotate-ccw" class="w-4 h-4 mr-1"></i> ล้างตัวกรอง</button>
                         </div>
-
+                        <div class="ol-quick">
+                            <span>ช่วงเวลา</span>
+                            <button type="button" class="ol-chip" data-range="today">วันนี้</button>
+                            <button type="button" class="ol-chip" data-range="7">7 วันล่าสุด</button>
+                            <button type="button" class="ol-chip" data-range="month">เดือนนี้</button>
+                            <button type="button" class="ol-chip" data-range="lastmonth">เดือนที่แล้ว</button>
+                        </div>
                     </div>
+
                     <div class="overflow-x-auto">
                         <div class="table-responsive">
                     <table id="table_orders" class="table table-report">
@@ -118,6 +119,7 @@
     {{-- BEGIN data_table_branch --}}
     @include('backend.orders_list.data_table_orders_success')
     {{-- END data_table_branch --}}
+    @include('backend.orders_list._ol_filter_js')
 
     <script>
         $('.tracking_no_sort').click(function() {

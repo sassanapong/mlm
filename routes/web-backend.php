@@ -135,7 +135,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // BEGIN SalePage Setting
     Route::get('salepage_setting', 'Backend\SalePageSettingController@index')->name('salepage_setting');
-    Route::get('salepage_setting/orders', 'Backend\SalePageSettingController@orders')->name('salepage_setting.orders');
+    Route::get('salepage_setting/orders', function () { return redirect()->route('orders_list'); }); // หน้าเดิมรวมเข้า รายการ คำสั่งซื้อ แล้ว
     Route::post('salepage_setting/orders/{code}/approve', 'Backend\SalePageSettingController@orderApprove')->name('salepage_setting.order_approve');
     Route::post('salepage_setting/orders/{code}/reject', 'Backend\SalePageSettingController@orderReject')->name('salepage_setting.order_reject');
     Route::post('salepage_setting/upload', 'Backend\SalePageSettingController@upload')->name('salepage_setting.upload');

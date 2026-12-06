@@ -70,7 +70,7 @@
 @endphp
 <div class="pg-head" style="margin-top:1.25rem">
     <div><h2>รายการ SalePage</h2><p>จัดการหน้าขายสำหรับแชร์ผ่าน Line OA / Affiliate และตั้งเซตโปรโมชันของแต่ละหน้า</p></div>
-    <div class="flex gap-2"><a href="{{ route('salepage_setting.orders') }}" class="btn btn-outline-secondary"><i data-lucide="file-text" class="w-4 h-4 mr-2"></i> ออเดอร์ SalePage</a><a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a></div>
+    <div class="flex gap-2"><a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a></div>
 </div>
 
 <div class="kpis">

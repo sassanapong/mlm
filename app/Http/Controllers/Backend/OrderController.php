@@ -34,8 +34,18 @@ class OrderController extends Controller
         $Shipping_type = Shipping_type::get();
 
 
+        // ออเดอร์ SalePage ที่ผู้ซื้อแนบสลิปรอตรวจสอบ (ยังไม่เข้ารายการด้านล่างจนกว่าจะอนุมัติ)
+        $slip_pending = DB::table('db_orders')->where('order_source', 'salepage')
+            ->where('order_status_id_fk', 1)->where('pay_type', 'transfer')->whereNotNull('file_slip')
+            ->orderBy('id')->limit(100)->get()->map(function ($o) {
+                $snap = json_decode($o->offer_snapshot, true) ?: [];
+                $o->offer_name = $snap['offer']['name'] ?? '-';
+                return $o;
+            });
+
         return view('backend/orders_list/index')
-            ->with('Shipping_type', $Shipping_type);
+            ->with('Shipping_type', $Shipping_type)
+            ->with('slip_pending', $slip_pending);
     }
     public function orders_success(Request $request)
     {

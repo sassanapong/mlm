@@ -292,42 +292,6 @@ class SalePageSettingController extends Controller
             return null;
         }
     }
-
-    // รายการคำสั่งซื้อ Type = SalePage (ชำระแล้วจะไปโผล่ในหน้า "รายการ คำสั่งซื้อ" เดิมด้วย)
-    public function orders(Request $rs)
-    {
-        $tab = in_array($rs->query('tab'), ['slip', 'paid', 'sent', 'bad'], true) ? $rs->query('tab') : 'all';
-        $q = DB::table('db_orders')->where('order_source', 'salepage');
-        $count = [
-            'all' => (clone $q)->count(),
-            'slip' => (clone $q)->where('order_status_id_fk', 1)->where('pay_type', 'transfer')->count(),
-            'paid' => (clone $q)->where('order_status_id_fk', 5)->count(),
-            'sent' => (clone $q)->whereIn('order_status_id_fk', [6, 7])->count(),
-            'bad' => (clone $q)->where(function ($w) {
-                $w->whereIn('order_status_id_fk', [2, 3, 8])->orWhere(function ($x) { $x->where('order_status_id_fk', 1)->where('pay_type', 'payso'); });
-            })->count(),
-        ];
-        if ($tab === 'slip') {
-            $q->where('order_status_id_fk', 1)->where('pay_type', 'transfer');
-        } elseif ($tab === 'paid') {
-            $q->where('order_status_id_fk', 5);
-        } elseif ($tab === 'sent') {
-            $q->whereIn('order_status_id_fk', [6, 7]);
-        } elseif ($tab === 'bad') {
-            $q->where(function ($w) {
-                $w->whereIn('order_status_id_fk', [2, 3, 8])->orWhere(function ($x) { $x->where('order_status_id_fk', 1)->where('pay_type', 'payso'); });
-            });
-        }
-        $orders = $q->orderBy('id', 'desc')->limit(300)->get()->map(function ($o) {
-            $snap = json_decode($o->offer_snapshot, true) ?: [];
-            $o->offer_name = $snap['offer']['name'] ?? '-';
-            $o->page_name = $snap['page']['name'] ?? '-';
-            return $o;
-        });
-
-        return view('backend/salepage_setting/orders', ['orders' => $orders, 'tab' => $tab, 'count' => $count]);
-    }
-
     // อนุมัติสลิป → สถานะ 5 (กำลังจัดเตรียมสินค้า) เข้าหน้ารายการคำสั่งซื้อเดิม
     public function orderApprove($code)
     {
