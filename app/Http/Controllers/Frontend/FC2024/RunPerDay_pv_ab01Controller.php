@@ -207,6 +207,7 @@ class RunPerDay_pv_ab01Controller extends Controller
             $db_orders = DB::table('db_orders')
                 ->selectRaw('customers_user_name, SUM(pv_total) AS pv_type_1234')
                 ->whereIn('order_status_id_fk', [4, 5, 6, 7])
+                ->where('order_source', '<>', 'salepage') // ออเดอร์ SalePage ไม่ใช่สมาชิก ไม่เข้ารอบ PV
                 ->where('type_order', 'pv')
                 ->whereBetween('created_at', [self::$s_date, self::$e_date])
                 ->groupBy('customers_user_name')

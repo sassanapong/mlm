@@ -15,7 +15,8 @@ Route::get('/config-cache', function () {
 // SalePage (ผู้ซื้อไม่ต้องล็อกอิน) — MOCKUP
 Route::get('sp/{slug}', 'Frontend\SalePagePublicController@show')->name('salepage.show');
 Route::get('sp/{slug}/checkout', 'Frontend\SalePagePublicController@checkout')->name('salepage.checkout');
-Route::get('sp/{slug}/done', 'Frontend\SalePagePublicController@done')->name('salepage.done');
+Route::post('sp/{slug}/order', 'Frontend\SalePagePublicController@order')->name('salepage.order')->middleware('throttle:12,1');
+Route::get('sp/{slug}/done/{code}', 'Frontend\SalePagePublicController@done')->name('salepage.done')->middleware('signed');
 
 Route::get('/', function () {
 

@@ -35,13 +35,15 @@
                 <h1 class=" mb-3 box p-3">
                     รหัสการสั่งซื้อ : {{ $item->code_order }} <br>
                     <p class=" mt-1">
-                        ผู้สั่งซื้อ : {{ $item->customers_user_name }} {{ $item->customers_name }}
+                        ผู้สั่งซื้อ : @if(($item->order_source ?? 'member') === 'salepage')ผู้ซื้อทั่วไป (SalePage) {{ $item->name }}@else{{ $item->customers_user_name }} {{ $item->customers_name }}@endif
                         {{ $item->last_name }}
                         ({{ $item->position }})
                     </p>
                     <p class=" mt-1">
                         <?php 
-                        if($item->type_order == 'pv'){
+                        if(($item->order_source ?? 'member') === 'salepage'){
+                            $type = 'SalePage' . ($item->ref_user_name ? ' (ผู้แชร์ ' . $item->ref_user_name . ')' : '');
+                        } elseif($item->type_order == 'pv'){
                             $type = 'สะสมส่วนตัว';
                         }
                         if($item->type_order == 'hold'){

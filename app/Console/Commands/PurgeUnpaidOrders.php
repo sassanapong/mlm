@@ -29,6 +29,10 @@ class PurgeUnpaidOrders extends Command
 
         $orders = DB::table('db_orders')
             ->where('order_status_id_fk', 1)
+            // ออเดอร์ SalePage ที่แนบสลิปรอแอดมินตรวจ ต้องไม่ถูกลบทิ้ง (ลบเฉพาะที่รอ PaySo ค้าง)
+            ->where(function ($q) {
+                $q->where('order_source', '<>', 'salepage')->orWhere('pay_type', 'payso');
+            })
             ->where('created_at', '<', now()->subDays($days))
             ->get(['id', 'code_order', 'customers_user_name', 'total_price', 'created_at']);
 

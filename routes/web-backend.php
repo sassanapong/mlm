@@ -135,7 +135,9 @@ Route::prefix('admin')->middleware('admin')->group(function () {
 
     // BEGIN SalePage Setting
     Route::get('salepage_setting', 'Backend\SalePageSettingController@index')->name('salepage_setting');
-    Route::get('salepage_setting/orders_mock', 'Backend\SalePageSettingController@ordersMock')->name('salepage_setting.orders_mock');
+    Route::get('salepage_setting/orders', 'Backend\SalePageSettingController@orders')->name('salepage_setting.orders');
+    Route::post('salepage_setting/orders/{code}/approve', 'Backend\SalePageSettingController@orderApprove')->name('salepage_setting.order_approve');
+    Route::post('salepage_setting/orders/{code}/reject', 'Backend\SalePageSettingController@orderReject')->name('salepage_setting.order_reject');
     Route::post('salepage_setting/upload', 'Backend\SalePageSettingController@upload')->name('salepage_setting.upload');
     Route::post('salepage_setting', 'Backend\SalePageSettingController@store')->name('salepage_setting.store');
     Route::post('salepage_setting/{id}/toggle', 'Backend\SalePageSettingController@toggle')->name('salepage_setting.toggle');

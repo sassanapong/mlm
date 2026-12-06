@@ -21,6 +21,7 @@ class RunPerDayPerMonth_allsale_checkController extends Controller
         $db_orders = DB::table('db_orders')
             ->selectRaw('customers_user_name,sum(pv_total) as pv_type_1234')
             ->wherein('order_status_id_fk', [4, 5, 6, 7])
+            ->where('order_source', '<>', 'salepage')
 
             ->whereRaw(("case WHEN '{$request['s_date']}' != '' and '{$request['e_date']}' != ''  THEN  date(created_at) >= '{$request['s_date']}' and date(created_at) <= '{$request['e_date']}'else 1 END"))
             ->groupby('customers_user_name')

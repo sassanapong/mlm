@@ -26,11 +26,11 @@
   .note { text-align:center; font-size:.72rem; color:#9a8fb3; margin-top:.5rem; }
 </style></head>
 <body><div class="wrap">
-  <div class="mock">MOCKUP — ขั้นชำระเงินยังไม่เชื่อมระบบจริง ไม่มีการตัดเงินและไม่สร้างออเดอร์ @if($ref) · ผู้แชร์ (ref): {{ $ref }} @endif</div>
   <div class="top"><b>{{ $page['name'] }}</b><a href="{{ route('salepage.show', $page['slug']) }}{{ $preview ? '?preview=1' : '' }}">← กลับ</a></div>
   <div class="steps"><span class="on"><i>1</i>ข้อมูลจัดส่ง</span><em>—</em><span class="on"><i>2</i>ชำระเงิน</span><em>—</em><span><i>3</i>เสร็จสิ้น</span></div>
 
-  <form method="get" action="{{ route('salepage.done', $page['slug']) }}" id="f">
+  <form method="post" action="{{ route('salepage.order', $page['slug']) }}" id="f" enctype="multipart/form-data" novalidate>
+    @csrf
     <input type="hidden" name="offer" value="{{ $offer['id'] }}">
     @if($preview)<input type="hidden" name="preview" value="1">@endif
     @php $total = $offer['price'] + ($offer['ship'] === 'free' ? 0 : $offer['ship_fee']); @endphp
@@ -52,9 +52,10 @@
       <label>บ้านเลขที่ / อาคาร *</label><input required name="house_no">
       <div class="g2"><div><label>หมู่</label><input name="moo"></div><div><label>ซอย / ถนน</label><input name="road"></div></div>
       <label>จังหวัด *</label>
-      <select required id="prov"><option value="">เลือกจังหวัด</option><option>กรุงเทพมหานคร</option><option>เชียงใหม่</option><option>ขอนแก่น</option></select>
-      <div class="g2"><div><label>อำเภอ/เขต *</label><select required id="dist"><option value="">เลือกจังหวัดก่อน</option></select></div>
-        <div><label>รหัสไปรษณีย์ *</label><input required name="zip" inputmode="numeric" maxlength="5" placeholder="10xxx"></div></div>
+      <select required name="province_id" id="prov"><option value="">กำลังโหลด...</option></select>
+      <div class="g2"><div><label>อำเภอ/เขต *</label><select required name="district_id" id="dist" disabled><option value="">เลือกจังหวัดก่อน</option></select></div>
+        <div><label>ตำบล/แขวง *</label><select required name="tambon_id" id="tamb" disabled><option value="">เลือกอำเภอก่อน</option></select></div></div>
+      <label>รหัสไปรษณีย์</label><input id="zip" readonly placeholder="เลือกตำบลแล้วระบบเติมให้">
     </div>
 
     <div class="card">
@@ -62,25 +63,45 @@
       <label class="pay on" id="p1"><input type="radio" name="method" value="payso" checked><div><b>ชำระออนไลน์ผ่าน PaySo</b><small>บัตรเครดิต / QR / Mobile Banking — ตัดยอดอัตโนมัติ</small></div></label>
       <label class="pay" id="p2"><input type="radio" name="method" value="slip"><div><b>โอนเงินและแนบสลิป</b><small>แอดมินตรวจสลิปแล้วยืนยันออเดอร์</small></div></label>
       <div class="slip" id="slipbox">
-        <div class="bank">ธนาคารกสิกรไทย · <b>000-0-00000-0</b><br>บจก. มารวยด้วยกัน (ตัวอย่าง)</div>
-        <label>แนบสลิป *</label><input type="file" id="slipfile" accept="image/*">
-        <label>วันเวลาที่โอน *</label><input type="datetime-local" id="slipdt">
+        @if(config('salepage.bank.number'))<div class="bank">{{ config('salepage.bank.name') }} · <b>{{ config('salepage.bank.number') }}</b><br>{{ config('salepage.bank.holder') }}</div>
+        @else<div class="bank">กรุณาติดต่อผู้ขายเพื่อขอเลขที่บัญชีสำหรับโอนเงิน</div>@endif
+        <label>แนบสลิป *</label><input type="file" name="file_slip" id="slipfile" accept="image/jpeg,image/png">
+        <label>วันเวลาที่โอน *</label><input type="datetime-local" name="transfer_at" id="slipdt" max="{{ now()->format('Y-m-d\TH:i') }}">
       </div>
     </div>
 
-    <div class="bar"><button class="btn gold" type="submit">ยืนยันสั่งซื้อ ฿{{ number_format($total) }}</button>
-      <div class="note">การสั่งซื้อนี้ไม่ต้องสมัครสมาชิก</div></div>
+    <div class="bar"><div id="err" style="display:none;background:#fee2e2;color:#b91c1c;border-radius:.6rem;padding:.55rem .75rem;font-size:.85rem;margin-bottom:.6rem"></div><button class="btn gold" type="submit" id="go"@if($preview) disabled @endif>ยืนยันสั่งซื้อ ฿{{ number_format($total) }}</button>
+      <div class="note">@if($preview)โหมด preview สั่งซื้อไม่ได้ @else การสั่งซื้อนี้ไม่ต้องสมัครสมาชิก @endif</div></div>
   </form>
 </div>
 <script>
-  const D = {'กรุงเทพมหานคร':['บางรัก','ปทุมวัน','จตุจักร'],'เชียงใหม่':['เมืองเชียงใหม่','สันทราย','หางดง'],'ขอนแก่น':['เมืองขอนแก่น','บ้านไผ่','ชุมแพ']};
-  document.getElementById('prov').addEventListener('change', e => {
-    const l = D[e.target.value] || []; document.getElementById('dist').innerHTML = '<option value="">' + (l.length ? 'เลือกอำเภอ/เขต' : 'เลือกจังหวัดก่อน') + '</option>' + l.map(x => `<option>${x}</option>`).join('');
-  });
+  const $ = id => document.getElementById(id);
+  const fill = (el, rows, ph, v, t) => { el.innerHTML = '<option value="">' + ph + '</option>' + rows.map(r => '<option value="' + r[v] + '" data-zip="' + (r.zipcode || '') + '">' + r[t] + '</option>').join(''); el.disabled = !rows.length; };
+  fetch('/getProvince').then(r => r.json()).then(rows => fill($('prov'), rows, 'เลือกจังหวัด', 'province_id', 'province_name'));
+  $('prov').addEventListener('change', e => { $('zip').value = ''; fill($('tamb'), [], 'เลือกอำเภอก่อน'); if (!e.target.value) return fill($('dist'), [], 'เลือกจังหวัดก่อน');
+    fetch('/getDistrict?province_id=' + e.target.value).then(r => r.json()).then(rows => fill($('dist'), rows, 'เลือกอำเภอ/เขต', 'district_id', 'district_name')); });
+  $('dist').addEventListener('change', e => { $('zip').value = ''; if (!e.target.value) return fill($('tamb'), [], 'เลือกอำเภอก่อน');
+    fetch('/getTambon?district_id=' + e.target.value).then(r => r.json()).then(rows => fill($('tamb'), rows, 'เลือกตำบล/แขวง', 'tambon_id', 'tambon_name')); });
+  $('tamb').addEventListener('change', e => { $('zip').value = e.target.selectedOptions[0] ? e.target.selectedOptions[0].dataset.zip : ''; });
   document.querySelectorAll('input[name=method]').forEach(r => r.addEventListener('change', () => {
     const slip = document.querySelector('input[name=method]:checked').value === 'slip';
     document.getElementById('p1').classList.toggle('on', !slip); document.getElementById('p2').classList.toggle('on', slip);
     document.getElementById('slipbox').classList.toggle('show', slip);
     document.getElementById('slipfile').required = slip; document.getElementById('slipdt').required = slip;
   }));
+  $('f').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('err'), btn = $('go'); err.style.display = 'none';
+    const f = $('f'); if (!f.checkValidity()) { f.reportValidity(); return; }
+    btn.disabled = true; const label = btn.textContent; btn.textContent = 'กำลังสร้างคำสั่งซื้อ...';
+    try {
+      const res = await fetch(f.action, { method: 'POST', body: new FormData(f), headers: { 'Accept': 'application/json' } });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok || r.status !== 'success') throw new Error(r.message || 'ไม่สามารถสั่งซื้อได้ กรุณาลองใหม่');
+      if (r.method === 'slip') { location.href = r.redirect; return; }
+      const pf = document.createElement('form'); pf.method = 'POST'; pf.action = r.payment_url;
+      Object.entries(r.payload).forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; pf.appendChild(i); });
+      document.body.appendChild(pf); pf.submit();
+    } catch (x) { err.textContent = x.message; err.style.display = 'block'; btn.disabled = false; btn.textContent = label; err.scrollIntoView({ block: 'center' }); }
+  });
 </script></body></html>

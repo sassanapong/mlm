@@ -113,12 +113,22 @@ class OrderController extends Controller
 
             ->editColumn('api', function ($query) {
 
+                if (($query->order_source ?? 'member') === 'salepage') {
+                    return 'SalePage';
+                }
                 if ($query->api == 'yes') {
                     $html = 'App';
                 } else {
                     $html = 'Web';
                 }
                 return $html;
+            })
+            // ออเดอร์จาก SalePage: Type แยกออกมา + ผู้ซื้อทั่วไป (ไม่มีรหัสสมาชิก)
+            ->editColumn('type_order', function ($query) {
+                return ($query->order_source ?? 'member') === 'salepage' ? 'SalePage' : $query->type_order;
+            })
+            ->editColumn('customers_user_name', function ($query) {
+                return ($query->order_source ?? 'member') === 'salepage' ? 'ผู้ซื้อทั่วไป' : $query->customers_user_name;
             })
 
 
@@ -194,6 +204,12 @@ class OrderController extends Controller
             ->editColumn('total_price', function ($query) {
                 $price = $query->total_price;
                 return  number_format($price, 2) . ' บาท';
+            })
+            ->editColumn('type_order', function ($query) {
+                return ($query->order_source ?? 'member') === 'salepage' ? 'SalePage' : $query->type_order;
+            })
+            ->editColumn('customers_user_name', function ($query) {
+                return ($query->order_source ?? 'member') === 'salepage' ? 'ผู้ซื้อทั่วไป' : $query->customers_user_name;
             })
 
             // รวม รหัสกับชื่อสมาชิก

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Orders;
 use App\RegisterApplication;
 use App\Services\PublicRegisterService;
+use App\Services\SalePageOrderService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -93,6 +94,19 @@ class PaySoOrderController extends Controller
             return response()->json(['status' => 'success', 'message' => 'pending']);
         }
 
+        // ออเดอร์จาก SalePage (ผู้ซื้อไม่ใช่สมาชิก): แค่ยืนยันการชำระเงิน ไม่คิด PV/โบนัส/อัปไลน์
+        if (($order->order_source ?? 'member') === 'salepage') {
+            SalePageOrderService::markPaid($order, [
+                'gateway_transaction_id' => $gatewayTransactionId,
+                'gateway_status' => $status,
+                'gateway_payload' => $gatewayPayload,
+                'paid_at' => now()->format('Y-m-d H:i:s'),
+            ]);
+            Log::channel('payment')->info('PaySo SalePage order paid', ['reference' => $reference, 'code_order' => $order->code_order]);
+
+            return response()->json(['status' => 'success']);
+        }
+
         $checkPro2 = $this->orderHasPromotion2($order->code_order);
         $paymentResult = (new ConfirmCartController())->run_payment($order->code_order, $checkPro2, 'payso', [
             'gateway_transaction_id' => $gatewayTransactionId,
@@ -154,6 +168,14 @@ class PaySoOrderController extends Controller
 
         if (!$order) {
             return redirect('order_history')->withSuccess('ระบบกำลังตรวจสอบการชำระเงิน');
+        }
+
+        // ออเดอร์ SalePage: กลับไปหน้าผลการสั่งซื้อ (ลิงก์เซ็นชื่อ) ไม่ใช่ order_history ของสมาชิก
+        if (($order->order_source ?? 'member') === 'salepage') {
+            $request->session()->forget('payso_order_refno');
+            $slug = \App\SalePage::where('id', $order->salepage_id)->value('slug');
+
+            return redirect(\Illuminate\Support\Facades\URL::signedRoute('salepage.done', ['slug' => $slug, 'code' => $order->code_order]));
         }
 
         if ((string) $order->order_status_id_fk === '5') {

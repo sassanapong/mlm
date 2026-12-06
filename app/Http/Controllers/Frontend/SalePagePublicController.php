@@ -8,6 +8,8 @@ use App\Support\SalePageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+use App\Services\SalePageOrderService;
 
 /**
  * หน้า SalePage สำหรับผู้ซื้อ (ไม่ต้องล็อกอิน)
@@ -65,15 +67,133 @@ class SalePagePublicController extends Controller
         return view('frontend/salepage/checkout', ['page' => $data, 'offer' => $offer, 'ref' => $ref, 'preview' => $preview]);
     }
 
-    // MOCKUP: ยังไม่สร้างออเดอร์/ตัดเงินจริง
-    public function done(Request $rs, $slug)
+    // สร้างออเดอร์จริง: ราคา/ค่าส่งคำนวณฝั่งเซิร์ฟเวอร์จากเซต, ผู้ซื้อไม่ต้องล็อกอิน
+    public function order(Request $rs, $slug)
     {
         $page = $this->findPage($rs, $slug, $preview);
-        $data = SalePageService::publicData($page);
-        $offer = collect($data['offers'])->firstWhere('id', (int) $rs->query('offer'));
-        if (!$offer) {
-            return redirect()->route('salepage.show', $slug);
+        if ($preview) {
+            return response()->json(['status' => 'fail', 'message' => 'โหมด preview สั่งซื้อไม่ได้'], 422);
         }
-        return view('frontend/salepage/done', ['page' => $data, 'offer' => $offer, 'method' => $rs->query('method') === 'slip' ? 'slip' : 'payso']);
+        $ref = $this->ref($rs, $page);
+        $method = $rs->input('method') === 'slip' ? 'slip' : 'payso';
+
+        $rules = [
+            'offer' => 'required|integer',
+            'name' => 'required|string|min:2|max:100',
+            'tel' => ['required', 'regex:/^[0-9+\-\s]{9,20}$/'],
+            'email' => 'nullable|email|max:100',
+            'house_no' => 'required|string|max:100',
+            'moo' => 'nullable|string|max:50',
+            'road' => 'nullable|string|max:150',
+            'province_id' => 'required|integer',
+            'district_id' => 'required|integer',
+            'tambon_id' => 'required|integer',
+        ];
+        if ($method === 'slip') {
+            $rules['file_slip'] = 'required|image|mimes:jpeg,jpg,png|max:5120';
+            $rules['transfer_at'] = 'required|date|before_or_equal:' . now()->addDay()->format('Y-m-d H:i');
+        }
+        $v = \Validator::make($rs->all(), $rules, [
+            'required' => 'กรุณากรอก/เลือกข้อมูลให้ครบ',
+            'tel.regex' => 'เบอร์โทรไม่ถูกต้อง',
+            'email' => 'อีเมลไม่ถูกต้อง',
+            'file_slip.image' => 'แนบสลิปเป็นไฟล์รูปภาพ jpeg, jpg, png เท่านั้น',
+            'file_slip.mimes' => 'แนบสลิปเป็นไฟล์รูปภาพ jpeg, jpg, png เท่านั้น',
+            'file_slip.max' => 'ไฟล์สลิปต้องไม่เกิน 5 MB',
+        ]);
+        if ($v->fails()) {
+            return response()->json(['status' => 'fail', 'message' => $v->errors()->first(), 'errors' => $v->errors()], 422);
+        }
+
+        // ที่อยู่: ตรวจว่าตำบลอยู่ในอำเภอ/จังหวัดที่เลือก แล้วใช้รหัสไปรษณีย์จากฐานข้อมูล
+        $tambon = \App\AddressTambon::where('tambon_id', (int) $rs->tambon_id)->where('district_id', (int) $rs->district_id)->first();
+        $okProv = $tambon && \App\AddressDistrict::where('district_id', (int) $rs->district_id)->where('province_id', (int) $rs->province_id)->exists();
+        if (!$okProv) {
+            return response()->json(['status' => 'fail', 'message' => 'ที่อยู่จัดส่งไม่ถูกต้อง กรุณาเลือกจังหวัด อำเภอ ตำบลใหม่'], 422);
+        }
+
+        $buyer = [
+            'name' => trim(strip_tags($rs->name)),
+            'tel' => trim($rs->tel),
+            'email' => $rs->email,
+            'house_no' => trim(strip_tags($rs->house_no)),
+            'moo' => trim(strip_tags((string) $rs->moo)),
+            'road' => trim(strip_tags((string) $rs->road)),
+            'province_id' => (int) $rs->province_id,
+            'district_id' => (int) $rs->district_id,
+            'tambon_id' => (int) $rs->tambon_id,
+            'zipcode' => $tambon->zipcode,
+        ];
+
+        $slip = [];
+        if ($method === 'slip') {
+            $dir = 'images/salepage_slips/' . date('Ym');
+            $file = $rs->file('file_slip');
+            $name = date('YmdHis') . '_' . \Illuminate\Support\Str::random(12) . '.' . $file->extension();
+            $file->move(public_path($dir), $name);
+            $slip = ['file_slip' => $dir . '/' . $name, 'transfer_at' => date('Y-m-d H:i:s', strtotime($rs->transfer_at))];
+        }
+
+        $res = SalePageOrderService::create($page, (int) $rs->offer, $buyer, $method, $ref, $slip);
+        if ($res['status'] !== 'success') {
+            if (!empty($slip['file_slip'])) {
+                @unlink(public_path($slip['file_slip']));
+            }
+            return response()->json(['status' => 'fail', 'message' => $res['message']], 422);
+        }
+
+        $done = URL::signedRoute('salepage.done', ['slug' => $page->slug, 'code' => $res['code_order']]);
+        if ($method === 'slip') {
+            return response()->json(['status' => 'success', 'method' => 'slip', 'redirect' => $done]);
+        }
+
+        $paymentUrl = config('payso.payment_url');
+        if (empty($paymentUrl)) {
+            return response()->json(['status' => 'fail', 'message' => 'ระบบชำระเงินออนไลน์ยังไม่พร้อมใช้งาน'], 500);
+        }
+        $rs->session()->put('payso_order_refno', $res['payso_refno']);
+
+        return response()->json([
+            'status' => 'success',
+            'method' => 'payso',
+            'payment_url' => $paymentUrl,
+            'payload' => [
+                'customeremail' => filter_var($buyer['email'], FILTER_VALIDATE_EMAIL) ?: config('payso.default_customer_email', 'no-reply@maruay.co.th'),
+                'productdetail' => 'SalePage ' . $res['code_order'],
+                'refno' => $res['payso_refno'],
+                'merchantid' => config('payso.merchant_id'),
+                'cc' => config('payso.currency_code', '00'),
+                'total' => self::formatTotal($res['total']),
+                'lang' => config('payso.lang', 'TH'),
+            ],
+        ]);
+    }
+
+    // หน้าผลการสั่งซื้อ (ลิงก์เซ็นชื่อ signed: รู้ลิงก์ถึงเปิดดูได้ ไม่ต้องล็อกอิน)
+    public function done(Request $rs, $slug, $code)
+    {
+        $order = DB::table('db_orders')->where('code_order', $code)->where('order_source', 'salepage')->first();
+        abort_unless($order, 404);
+        $snap = json_decode($order->offer_snapshot, true) ?: [];
+        $addr = DB::table('address_tambons as t')
+            ->join('address_districts as d', 'd.district_id', '=', 't.district_id')
+            ->join('address_provinces as p', 'p.province_id', '=', 'd.province_id')
+            ->where('t.tambon_id', $order->tambon_id)
+            ->first(['t.tambon_name', 'd.district_name', 'p.province_name']);
+
+        return view('frontend/salepage/done', [
+            'order' => $order, 'snap' => $snap, 'addr' => $addr, 'slug' => $slug,
+            'contact' => $order->ref_user_name ? \App\SalePageAffiliate::where('user_name', $order->ref_user_name)->where('is_active', 1)->first() : null,
+        ]);
+    }
+
+    private static function formatTotal($amount)
+    {
+        $amount = round((float) $amount, 2);
+        if (floor($amount) == $amount) {
+            return (string) (int) $amount;
+        }
+
+        return rtrim(rtrim(number_format($amount, 2, '.', ''), '0'), '.');
     }
 }

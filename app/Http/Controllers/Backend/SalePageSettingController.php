@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Backend;
 
+use App\Services\SalePageOrderService;
+
 use App\Http\Controllers\Controller;
 use App\SalePage;
 use App\SalePageBlock;
@@ -14,7 +16,6 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * SalePage Setting — จัดการหน้าขาย + เซตโปรโมชัน (ต่อฐานข้อมูลจริง)
- * หมายเหตุ: ordersMock() ด้านล่างยังเป็นหน้าตัวอย่างรายการออเดอร์
  */
 class SalePageSettingController extends Controller
 {
@@ -292,16 +293,66 @@ class SalePageSettingController extends Controller
         }
     }
 
-    // ตัวอย่างหน้ารายการคำสั่งซื้อหลังบ้านเมื่อมีออเดอร์ Type = SalePage ปนอยู่
-    public function ordersMock()
+    // รายการคำสั่งซื้อ Type = SalePage (ชำระแล้วจะไปโผล่ในหน้า "รายการ คำสั่งซื้อ" เดิมด้วย)
+    public function orders(Request $rs)
     {
-        $orders = [
-            ['id' => 2051, 'code' => 'SP2612060003', 'user' => '-', 'name' => 'สมหญิง ใจงาม', 'pay' => 'transfer', 'total' => 650, 'date' => '06/12/2569 13:42', 'type' => 'salepage', 'system' => 'SalePage', 'status' => 'รอตรวจสอบสลิป', 'st' => 'wait', 'ref' => '0534768', 'offer' => 'ชุด B (2 ห่อ)'],
-            ['id' => 2050, 'code' => 'SP2612060002', 'user' => '-', 'name' => 'วิชัย สุขสบาย', 'pay' => 'payso', 'total' => 950, 'date' => '06/12/2569 11:08', 'type' => 'salepage', 'system' => 'SalePage', 'status' => 'ชำระแล้ว · รอจัดส่ง', 'st' => 'paid', 'ref' => '0534768', 'offer' => 'ชุดสุดคุ้ม (4 ห่อ)'],
-            ['id' => 2049, 'code' => '2612060007', 'user' => '6135984', 'name' => 'สมภพ หลวงวงศ์', 'pay' => 'e-wallet', 'total' => 4500, 'date' => '06/12/2569 10:15', 'type' => 'pv', 'system' => 'Web', 'status' => 'ชำระแล้ว · รอจัดส่ง', 'st' => 'paid', 'ref' => null, 'offer' => null],
-            ['id' => 2048, 'code' => 'SP2612050001', 'user' => '-', 'name' => 'นภา พรหมมา', 'pay' => 'payso', 'total' => 400, 'date' => '05/12/2569 20:31', 'type' => 'salepage', 'system' => 'SalePage', 'status' => 'จัดส่งแล้ว', 'st' => 'sent', 'ref' => '0412233', 'offer' => 'ชุด A (1 ห่อ)'],
-            ['id' => 2047, 'code' => '2612050012', 'user' => '0534768', 'name' => 'MDK Company', 'pay' => 'e-wallet', 'total' => 15000, 'date' => '05/12/2569 16:02', 'type' => 'hold', 'system' => 'Web', 'status' => 'จัดส่งแล้ว', 'st' => 'sent', 'ref' => null, 'offer' => null],
+        $tab = in_array($rs->query('tab'), ['slip', 'paid', 'sent', 'bad'], true) ? $rs->query('tab') : 'all';
+        $q = DB::table('db_orders')->where('order_source', 'salepage');
+        $count = [
+            'all' => (clone $q)->count(),
+            'slip' => (clone $q)->where('order_status_id_fk', 1)->where('pay_type', 'transfer')->count(),
+            'paid' => (clone $q)->where('order_status_id_fk', 5)->count(),
+            'sent' => (clone $q)->whereIn('order_status_id_fk', [6, 7])->count(),
+            'bad' => (clone $q)->where(function ($w) {
+                $w->whereIn('order_status_id_fk', [2, 3, 8])->orWhere(function ($x) { $x->where('order_status_id_fk', 1)->where('pay_type', 'payso'); });
+            })->count(),
         ];
-        return view('backend/salepage_setting/orders_mock', ['orders' => $orders]);
+        if ($tab === 'slip') {
+            $q->where('order_status_id_fk', 1)->where('pay_type', 'transfer');
+        } elseif ($tab === 'paid') {
+            $q->where('order_status_id_fk', 5);
+        } elseif ($tab === 'sent') {
+            $q->whereIn('order_status_id_fk', [6, 7]);
+        } elseif ($tab === 'bad') {
+            $q->where(function ($w) {
+                $w->whereIn('order_status_id_fk', [2, 3, 8])->orWhere(function ($x) { $x->where('order_status_id_fk', 1)->where('pay_type', 'payso'); });
+            });
+        }
+        $orders = $q->orderBy('id', 'desc')->limit(300)->get()->map(function ($o) {
+            $snap = json_decode($o->offer_snapshot, true) ?: [];
+            $o->offer_name = $snap['offer']['name'] ?? '-';
+            $o->page_name = $snap['page']['name'] ?? '-';
+            return $o;
+        });
+
+        return view('backend/salepage_setting/orders', ['orders' => $orders, 'tab' => $tab, 'count' => $count]);
+    }
+
+    // อนุมัติสลิป → สถานะ 5 (กำลังจัดเตรียมสินค้า) เข้าหน้ารายการคำสั่งซื้อเดิม
+    public function orderApprove($code)
+    {
+        $o = DB::table('db_orders')->where('order_source', 'salepage')->where('code_order', $code)->first();
+        if (!$o || $o->pay_type !== 'transfer' || (int) $o->order_status_id_fk !== 1) {
+            return back()->withError('รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบสลิป');
+        }
+        $admin = \Auth::guard('admin')->user();
+        SalePageOrderService::markPaid($o, ['gateway_status' => 'slip_approved'], $admin ? ($admin->name ?: $admin->id) : null);
+
+        return back()->withSuccess('อนุมัติสลิปแล้ว ออเดอร์ ' . $code . ' เข้ารายการคำสั่งซื้อรอจัดส่ง');
+    }
+
+    public function orderReject(Request $rs, $code)
+    {
+        $o = DB::table('db_orders')->where('order_source', 'salepage')->where('code_order', $code)->first();
+        if (!$o || $o->pay_type !== 'transfer' || (int) $o->order_status_id_fk !== 1) {
+            return back()->withError('รายการนี้ไม่ได้อยู่ในสถานะรอตรวจสอบสลิป');
+        }
+        DB::table('db_orders')->where('id', $o->id)->update([
+            'order_status_id_fk' => 3,
+            'note' => 'ปฏิเสธสลิป: ' . mb_substr(trim((string) $rs->input('note')), 0, 200),
+            'updated_at' => now()->format('Y-m-d H:i:s'),
+        ]);
+
+        return back()->withSuccess('ปฏิเสธสลิปออเดอร์ ' . $code . ' แล้ว');
     }
 }
