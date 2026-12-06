@@ -189,6 +189,16 @@ class SalePageOrderService
                 'updated_at' => now()->format('Y-m-d H:i:s'),
             ]);
 
+        if ($affected > 0) {
+            // จ่ายฟาสสตาร์ททันที — ถ้าพลาดไม่ย้อนการชำระเงิน (ล็อกไว้ และจ่ายซ้ำได้ด้วย SalePageBonusService::payFastStart)
+            try {
+                $fresh = DB::table('db_orders')->where('id', $order->id)->first();
+                SalePageBonusService::payFastStart($fresh);
+            } catch (\Throwable $e) {
+                Log::channel('payment')->error('SalePage faststart hook failed', ['code_order' => $order->code_order, 'message' => $e->getMessage()]);
+            }
+        }
+
         return $affected > 0;
     }
 
