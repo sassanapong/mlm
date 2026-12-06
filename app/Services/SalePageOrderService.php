@@ -71,6 +71,13 @@ class SalePageOrderService
         }
         unset($l);
 
+        // ลูกค้าเดิม (เบอร์โทรเดิม) เป็นลูกค้าของผู้แชร์คนแรกเสมอ แม้ครั้งนี้เข้ามาจากลิงก์คนอื่น
+        $linkRef = $ref ?: null;
+        $owner = self::ownerByPhone($buyer['tel']);
+        if ($owner) {
+            $ref = $owner;
+        }
+
         $code = self::newCode();
         $refno = $method === 'payso' ? self::newRefNo() : null;
         $now = now()->format('Y-m-d H:i:s');
@@ -81,6 +88,8 @@ class SalePageOrderService
             'lines' => array_map(function ($l) { return ['product_id' => $l['id'], 'name' => $l['name'], 'qty' => $l['qty'], 'retail' => $l['retail'], 'pv' => $l['pv']]; }, $lines),
             'pv_total' => $pvTotal,
             'retail_sum' => $retailSum,
+            'link_ref' => $linkRef,
+            'ref_by_phone' => $owner && $owner !== $linkRef,
         ];
 
         $row = [
@@ -181,6 +190,27 @@ class SalePageOrderService
             ]);
 
         return $affected > 0;
+    }
+
+    // ผู้แชร์เจ้าของลูกค้า: ดูจากออเดอร์แรกที่ชำระแล้ว (หรือรอตรวจสลิป) ของเบอร์โทรนี้
+    public static function ownerByPhone($tel): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) $tel);
+        if (strlen($digits) < 9) {
+            return null;
+        }
+        $row = DB::table('db_orders')
+            ->where('order_source', self::SOURCE)
+            ->whereNotNull('ref_user_name')
+            ->whereRaw("REPLACE(REPLACE(REPLACE(tel,'-',''),' ',''),'+','') = ?", [$digits])
+            ->where(function ($q) {
+                $q->whereIn('order_status_id_fk', [5, 6, 7])
+                  ->orWhere(function ($q2) { $q2->where('order_status_id_fk', 1)->where('pay_type', 'transfer'); });
+            })
+            ->orderBy('id')
+            ->first(['ref_user_name']);
+
+        return $row ? $row->ref_user_name : null;
     }
 
     // รหัสออเดอร์: SP + ปีเดือนวัน + ลำดับ 4 หลัก

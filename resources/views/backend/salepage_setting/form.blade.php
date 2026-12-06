@@ -151,10 +151,6 @@
                     <button type="button" class="btn btn-primary" onclick="addOffer()"><i data-lucide="plus" class="w-4 h-4 mr-1"></i> เพิ่มเซต</button>
                 </div>
                 <div id="offers" class="space-y-4"></div>
-                <div class="mt-4 p-3 bg-slate-50 rounded text-xs text-slate-500">
-                    <b>กติกา:</b> ราคาจริงคำนวณฝั่งเซิร์ฟเวอร์จาก offer_id · ตอนสร้างออเดอร์จะเก็บ snapshot (ราคาเซต/ปลีก/ค่าส่ง) ·
-                    ตัดสต็อกตามสินค้าในเซต · เซตนี้แยกจากโปร STAR (promo_type) โดยสิ้นเชิง
-                </div>
             </div>
 
             {{-- TAB 4 --}}
