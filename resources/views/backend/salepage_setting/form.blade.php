@@ -4,6 +4,9 @@
 @section('css')
 <link rel="stylesheet" href="{{ asset('backend/dist/summernote-0.8.18-dist/summernote-lite.min.css') }}">
 <style>
+    .pg-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-top:.5rem; }
+    .pg-head h2 { font-size:1.25rem; font-weight:700; color:#0f172a; min-width:0; }
+    .pg-actions { display:flex; gap:.5rem; margin-left:auto; flex-shrink:0; }
     .sp-tab { cursor: pointer; padding: .7rem 1.1rem; border-bottom: 2px solid transparent; color: #64748b; white-space: nowrap; }
     .sp-tab.active { border-color: rgb(var(--color-primary)); color: rgb(var(--color-primary)); font-weight: 600; }
     .sp-pane { display: none; } .sp-pane.active { display: block; }
@@ -71,9 +74,9 @@
     MOCKUP — ปุ่มบันทึกยังไม่ทำงาน ข้อมูลทั้งหมดเป็นตัวอย่าง
 </div>
 
-<div class="intro-y flex flex-wrap items-center justify-between gap-3 mt-2">
-    <h2 class="text-lg font-medium">{{ $mode === 'create' ? 'เพิ่ม SalePage ใหม่' : 'แก้ไข: ' . $page['name'] }}</h2>
-    <div class="flex gap-2">
+<div class="pg-head intro-y">
+    <h2>{{ $mode === 'create' ? 'เพิ่ม SalePage ใหม่' : 'แก้ไข: ' . $page['name'] }}</h2>
+    <div class="pg-actions">
         <a href="{{ route('salepage_setting') }}" class="btn btn-outline-secondary">ยกเลิก</a>
         <button type="button" class="btn btn-outline-primary" onclick="toast('MOCKUP: บันทึกฉบับร่างแล้ว')">บันทึกฉบับร่าง</button>
         <button type="button" class="btn btn-primary" onclick="toast('MOCKUP: เผยแพร่แล้ว')">บันทึกและเผยแพร่</button>
@@ -111,7 +114,8 @@
                     </div>
                     <div class="col-span-12 lg:col-span-5">
                         <label class="form-label">รูปแชร์ (og:image) — แสดงตอนแชร์ใน Line/Facebook</label>
-                        <div class="border-2 border-dashed rounded-md p-8 text-center text-slate-400"><i data-lucide="image" class="w-8 h-8 mx-auto mb-2"></i>ลากรูปมาวาง หรือคลิกเลือก<br><span class="text-xs">1200×630 px</span></div>
+                        <div class="border-2 border-dashed rounded-md p-8 text-center text-slate-400"><i data-lucide="image" class="w-8 h-8 mx-auto mb-2"></i>ลากรูปมาวาง หรือคลิกเลือก</div>
+                        <div class="text-xs mt-2" style="color:#dc2626">* ขนาดรูปที่แนะนำ 1200 × 630 px (อัตราส่วน 1.91:1) ไฟล์ JPG หรือ PNG ขนาดไม่เกิน 1 MB</div>
                         <label class="form-label mt-4">ข้อความแชร์ (og:title)</label>
                         <input type="text" class="form-control" value="Peem Coffee Plus 39 in 1 โปรพิเศษสั่งวันนี้">
                     </div>
