@@ -32,7 +32,7 @@
     .sp-row:last-of-type { border-bottom:0; }
     .sp-row:hover { background:#fafbfd; }
     .sp-main { display:flex; align-items:center; gap:1rem; min-width:0; }
-    .sp-thumb { width:64px; height:64px; border-radius:.9rem; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; position:relative; }
+    .sp-thumb { overflow:hidden; width:64px; height:64px; border-radius:.9rem; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; position:relative; }
     .sp-thumb svg { width:28px; height:28px; opacity:.95; }
     .sp-title { font-weight:600; font-size:1rem; color:#0f172a; }
     .sp-title:hover { color:rgb(var(--color-primary)); }
@@ -41,7 +41,7 @@
     .sp-sub span { display:inline-flex; align-items:center; gap:.3rem; } .sp-sub svg { width:13px; height:13px; }
     .sp-badge { display:inline-flex; align-items:center; gap:.3rem; font-size:.72rem; padding:.15rem .6rem; border-radius:999px; font-weight:600; margin-left:.5rem; vertical-align:middle; }
     .sp-badge::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
-    .sp-badge.active { background:#dcfce7; color:#15803d; } .sp-badge.draft { background:#f1f5f9; color:#64748b; } .sp-badge.ended { background:#fee2e2; color:#b91c1c; }
+    .sp-badge.active { background:#dcfce7; color:#15803d; } .sp-badge.draft { background:#f1f5f9; color:#64748b; } .sp-badge.inactive { background:#fef3c7; color:#b45309; } .sp-badge.ended { background:#fee2e2; color:#b91c1c; }
     .sp-nums > div { border-left:1px solid #f1f5f9; } .sp-nums > div:first-child { border-left:0; }
     .sp-nums b { display:block; font-size:1.1rem; font-weight:700; color:#0f172a; } .sp-nums span { font-size:.7rem; color:#94a3b8; }
     .sp-nums .dim b { color:#cbd5e1; }
@@ -64,16 +64,11 @@
 @endsection
 @section('content')
 @php
-    $label = ['active' => 'เปิดใช้งาน', 'draft' => 'ฉบับร่าง', 'ended' => 'สิ้นสุดแล้ว'];
-    $grad = ['active' => 'linear-gradient(135deg,#6d3fc0,#2a1740)', 'draft' => 'linear-gradient(135deg,#a8b3c4,#6b7a90)', 'ended' => 'linear-gradient(135deg,#f08a8a,#b91c1c)'];
+    $label = ['active' => 'เปิดใช้งาน', 'draft' => 'ฉบับร่าง', 'inactive' => 'ปิดใช้งาน', 'ended' => 'สิ้นสุดแล้ว'];
+    $grad = ['active' => 'linear-gradient(135deg,#6d3fc0,#2a1740)', 'draft' => 'linear-gradient(135deg,#a8b3c4,#6b7a90)', 'inactive' => 'linear-gradient(135deg,#c4b5a0,#8a7a60)', 'ended' => 'linear-gradient(135deg,#f08a8a,#b91c1c)'];
     $count = collect($pages)->countBy('status');
 @endphp
-<div class="alert alert-warning-soft show flex items-center mb-2 mt-4" role="alert">
-    <i data-lucide="alert-triangle" class="w-5 h-5 mr-2"></i>
-    MOCKUP — ข้อมูลตัวอย่าง ยังไม่ได้เชื่อมฐานข้อมูล
-</div>
-
-<div class="pg-head">
+<div class="pg-head" style="margin-top:1.25rem">
     <div><h2>รายการ SalePage</h2><p>จัดการหน้าขายสำหรับแชร์ผ่าน Line OA / Affiliate และตั้งเซตโปรโมชันของแต่ละหน้า</p></div>
     <div class="flex gap-2"><a href="{{ route('salepage_setting.orders_mock') }}" class="btn btn-outline-secondary"><i data-lucide="file-text" class="w-4 h-4 mr-2"></i> ตัวอย่างหน้าออเดอร์</a><a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a></div>
 </div>
@@ -108,7 +103,7 @@
         @endphp
         <div class="sp-row" data-s="{{ $p['status'] }}" data-text="{{ mb_strtolower($p['name'] . ' ' . $p['slug']) }}">
             <div class="sp-main">
-                <div class="sp-thumb" style="background: {{ $grad[$p['status']] }}"><i data-lucide="layout-template"></i></div>
+                <div class="sp-thumb" style="background: {{ $grad[$p['status']] }}">@if (!empty($p['og_image']))<img src="{{ $p['og_image'] }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit">@else<i data-lucide="layout-template"></i>@endif</div>
                 <div class="min-w-0">
                     <div><a href="{{ route('salepage_setting.edit', $p['id']) }}" class="sp-title">{{ $p['name'] }}</a><span class="sp-badge {{ $p['status'] }}">{{ $label[$p['status']] }}</span></div>
                     <div class="sp-slug"><i data-lucide="link" style="width:12px;height:12px"></i>/sp/{{ $p['slug'] }}</div>
@@ -122,14 +117,14 @@
                 <div><b>{{ $conv }}</b><span>ปิดการขาย</span></div>
             </div>
             <div class="sp-actions">
-                <a class="ibtn" target="_blank" href="/sp/{{ $p['slug'] }}?ref=0534768" title="เปิดหน้า SalePage"><i data-lucide="external-link"></i></a>
-                <button type="button" class="ibtn" title="คัดลอกลิงก์"><i data-lucide="copy"></i></button>
-                <button type="button" class="ibtn" title="{{ $p['status'] === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}"><i data-lucide="power"></i></button>
+                <a class="ibtn" target="_blank" href="/sp/{{ $p['slug'] }}?preview=1" title="เปิดหน้า SalePage"><i data-lucide="external-link"></i></a>
+                <button type="button" class="ibtn js-copy" data-slug="{{ $p['slug'] }}" title="คัดลอกลิงก์"><i data-lucide="copy"></i></button>
+                <button type="button" class="ibtn js-toggle" data-id="{{ $p['id'] }}" data-on="{{ $p['status'] === 'active' ? 1 : 0 }}" title="{{ $p['status'] === 'active' ? 'ปิดใช้งาน' : 'เปิดใช้งาน' }}"><i data-lucide="power"></i></button>
                 <a href="{{ route('salepage_setting.edit', $p['id']) }}" class="ibtn main" title="แก้ไข"><i data-lucide="pencil"></i></a>
             </div>
         </div>
         @endforeach
-        <div id="empty" class="p-10 text-center text-slate-400" style="display:none">ไม่พบ SalePage ที่ตรงเงื่อนไข</div>
+        <div id="empty" class="p-10 text-center text-slate-400" style="{{ count($pages) ? 'display:none' : '' }}">{{ count($pages) ? 'ไม่พบ SalePage ที่ตรงเงื่อนไข' : 'ยังไม่มี SalePage — กด "เพิ่ม SalePage" เพื่อสร้างหน้าแรก' }}</div>
     </div>
 </div>
 @endsection
@@ -149,6 +144,20 @@
     document.querySelectorAll('#stTabs .st-tab').forEach(x=>x.classList.remove('on')); b.classList.add('on'); st = b.dataset.s; apply();
   }));
   document.getElementById('q').addEventListener('input', apply);
+
+  const toast = (m, icon) => window.Swal ? Swal.fire({toast:true, position:'top-end', timer:2200, showConfirmButton:false, icon: icon||'info', title:m}) : alert(m);
+  document.querySelectorAll('.js-copy').forEach(b => b.addEventListener('click', () => {
+    const url = location.origin + '/sp/' + b.dataset.slug;
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว', 'success'), () => prompt('คัดลอกลิงก์', url));
+  }));
+  document.querySelectorAll('.js-toggle').forEach(b => b.addEventListener('click', async () => {
+    const on = b.dataset.on === '1';
+    if (window.Swal) { const r = await Swal.fire({title: on ? 'ปิดใช้งาน SalePage นี้?' : 'เปิดใช้งาน SalePage นี้?', text: on ? 'ผู้ซื้อจะเปิดลิงก์นี้ไม่ได้' : 'ผู้ซื้อจะเห็นหน้านี้ทันที', icon:'question', showCancelButton:true, confirmButtonText:'ยืนยัน', cancelButtonText:'ยกเลิก'}); if (!r.isConfirmed) return; }
+    const res = await fetch(@json(url('admin/salepage_setting')) + '/' + b.dataset.id + '/toggle', {method:'POST', headers:{'X-CSRF-TOKEN':@json(csrf_token()), 'Accept':'application/json'}});
+    const j = await res.json().catch(() => ({ok:false, message:'เซิร์ฟเวอร์ตอบกลับผิดปกติ'}));
+    if (!res.ok || !j.ok) { window.Swal ? Swal.fire({icon:'error', title:'ทำรายการไม่สำเร็จ', text:j.message||''}) : alert(j.message); return; }
+    location.reload();
+  }));
 })();
 </script>
 @endsection

@@ -25,7 +25,7 @@
   @endif
   <div class="card">
     <div class="row"><span>เลขที่ออเดอร์</span><b>{{ $code }}</b></div>
-    <div class="row"><span>รายการ</span><span>{{ $offer['name'] }} ({{ $offer['qty'] }} ห่อ)</span></div>
+    <div class="row"><span>รายการ</span><span>{{ $offer['name'] }} ({{ $offer['qty'] }} ชิ้น)</span></div>
     <div class="row"><span>ช่องทางชำระ</span><span>{{ $method === 'slip' ? 'โอนเงิน (แนบสลิป)' : 'PaySo' }}</span></div>
     <div class="row"><span>ยอดรวม</span><b>฿{{ number_format($total) }}</b></div>
     <div class="row"><span>สถานะ</span><span>{{ $method === 'slip' ? 'รอตรวจสอบสลิป' : 'ชำระแล้ว · รอจัดส่ง' }}</span></div>

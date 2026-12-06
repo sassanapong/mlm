@@ -26,17 +26,19 @@
   .note { text-align:center; font-size:.72rem; color:#9a8fb3; margin-top:.5rem; }
 </style></head>
 <body><div class="wrap">
-  <div class="mock">MOCKUP — ยังไม่ชำระเงินจริง @if($ref) · ผู้แชร์ (ref): {{ $ref }} @endif</div>
-  <div class="top"><b>Peem Coffee Plus</b><a href="{{ route('salepage.show', $page['slug']) }}{{ $ref ? '?ref=' . urlencode($ref) : '' }}">← กลับ</a></div>
+  <div class="mock">MOCKUP — ขั้นชำระเงินยังไม่เชื่อมระบบจริง ไม่มีการตัดเงินและไม่สร้างออเดอร์ @if($ref) · ผู้แชร์ (ref): {{ $ref }} @endif</div>
+  <div class="top"><b>{{ $page['name'] }}</b><a href="{{ route('salepage.show', $page['slug']) }}{{ $preview ? '?preview=1' : '' }}">← กลับ</a></div>
   <div class="steps"><span class="on"><i>1</i>ข้อมูลจัดส่ง</span><em>—</em><span class="on"><i>2</i>ชำระเงิน</span><em>—</em><span><i>3</i>เสร็จสิ้น</span></div>
 
   <form method="get" action="{{ route('salepage.done', $page['slug']) }}" id="f">
     <input type="hidden" name="offer" value="{{ $offer['id'] }}">
+    @if($preview)<input type="hidden" name="preview" value="1">@endif
     @php $total = $offer['price'] + ($offer['ship'] === 'free' ? 0 : $offer['ship_fee']); @endphp
 
     <div class="card">
-      <h3>รายการสั่งซื้อ <a href="{{ route('salepage.show', $page['slug']) }}{{ $ref ? '?ref=' . urlencode($ref) : '' }}#offers">เปลี่ยนเซต</a></h3>
-      <div class="row"><span>{{ $page['name'] }} — <b>{{ $offer['name'] }}</b> ({{ $offer['qty'] }} ห่อ)</span><span>฿{{ number_format($offer['price']) }}</span></div>
+      <h3>รายการสั่งซื้อ <a href="{{ route('salepage.show', $page['slug']) }}{{ $preview ? '?preview=1' : '' }}#offers">เปลี่ยนเซต</a></h3>
+      @if(!empty($offer['image']))<img src="{{ $offer['image'] }}" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:.8rem;margin-bottom:.6rem">@endif
+      <div class="row"><span>{{ $page['name'] }} — <b>{{ $offer['name'] }}</b> ({{ $offer['qty'] }} ชิ้น)</span><span>฿{{ number_format($offer['price']) }}</span></div>
       @if($offer['retail'] > $offer['price'])<div class="row" style="font-size:.8rem"><span>ราคาปกติ</span><s>฿{{ number_format($offer['retail']) }}</s></div>@endif
       <div class="row"><span>ค่าจัดส่ง</span>@if($offer['ship'] === 'free')<span class="free">ส่งฟรี</span>@else<span>฿{{ number_format($offer['ship_fee']) }}</span>@endif</div>
       <div class="row total"><span>ยอดชำระ</span><span>฿{{ number_format($total) }}</span></div>

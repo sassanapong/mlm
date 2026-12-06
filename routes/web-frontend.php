@@ -169,6 +169,10 @@ Route::post('join/submit', 'Frontend\PublicRegisterController@submit')->name('jo
 Route::get('join/{sponsor?}/{type?}', 'Frontend\PublicRegisterController@index')->name('join');
 // END สมัครสมาชิกผ่านลิงก์
 
+// SalePage: สมาชิกตั้งข้อมูลติดต่อผู้แชร์
+Route::get('salepage_affiliate', 'Frontend\SalePageAffiliateController@index')->name('salepage_affiliate');
+Route::post('salepage_affiliate', 'Frontend\SalePageAffiliateController@save')->name('salepage_affiliate.save');
+
 Route::get('RegisterUrlSetting', 'Frontend\RegisterUrlController@index')->name('RegisterUrlSetting');
 Route::get('RegisterUrl/{user_name?}', 'Frontend\RegisterUrlController@register_url')->name('RegisterUrl');
 Route::post('url_store_register', 'Frontend\RegisterUrlController@store_register')->name('url_store_register')

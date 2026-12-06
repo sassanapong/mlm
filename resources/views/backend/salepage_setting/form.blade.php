@@ -34,6 +34,14 @@
     .seg button { padding: .4rem .8rem; font-size: .85rem; background: #fff; color: #475569; border-right: 1px solid #e2e8f0; }
     .seg button:last-child { border-right: 0; }
     .seg button.on { background: rgb(var(--color-primary)); color: #fff; }
+    .thumbs { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .thumb { position:relative; width:72px; height:72px; border-radius:.5rem; overflow:hidden; border:1px solid #e2e8f0; background:#f1f5f9; }
+    .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    .thumb button { position:absolute; top:2px; right:2px; width:20px; height:20px; border-radius:50%; background:rgba(15,23,42,.75); color:#fff; font-size:12px; line-height:1; }
+    .thumb-add { width:72px; height:72px; border:2px dashed #cbd5e1; border-radius:.5rem; display:flex; align-items:center; justify-content:center; color:#94a3b8; cursor:pointer; font-size:1.4rem; }
+    .oimg { width:84px; height:84px; border-radius:.6rem; border:1px dashed #cbd5e1; background:#f8fafc; display:flex; align-items:center; justify-content:center; overflow:hidden; color:#94a3b8; flex-shrink:0; font-size:.7rem; text-align:center; }
+    .oimg img { width:100%; height:100%; object-fit:cover; display:block; }
+    .pv-offer .pv-row { display:flex; gap:.6rem; } .pv-offer .pv-row img { width:56px; height:56px; border-radius:.5rem; object-fit:cover; flex-shrink:0; }
     .pill { display: inline-block; padding: .2rem .65rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
     .pill.ok { background: #dcfce7; color: #15803d; } .pill.bad { background: #fee2e2; color: #b91c1c; } .pill.zero { background: #f1f5f9; color: #64748b; }
 
@@ -49,6 +57,7 @@
     .pv-text h4 { font-size: 15px; font-weight: 800; color: #2a1740; margin-bottom: .4rem; }
     .pv-text .body { background: #fff; border: 1px solid #e6d3a3; border-radius: .6rem; padding: .7rem; }
     .pv-slide { margin: .5rem .9rem; height: 130px; border-radius: .7rem; background: linear-gradient(135deg, #e9d8ff, #fbe9c4); display: flex; align-items: center; justify-content: center; color: #6b5a86; font-size: 12px; position: relative; }
+    .pv-slide img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:.7rem; }
     .pv-dots { position: absolute; bottom: 6px; display: flex; gap: 4px; } .pv-dots i { width: 6px; height: 6px; border-radius: 50%; background: #2a1740; opacity: .25; } .pv-dots i:first-child { opacity: 1; }
     .pv-offers { padding: .9rem; } .pv-offers h4 { font-size: 14px; font-weight: 800; color: #2a1740; margin-bottom: .5rem; }
     .pv-offer { border: 2px solid #e5e7eb; border-radius: .7rem; background: #fff; padding: .55rem .7rem; margin-bottom: .5rem; font-size: 11px; position: relative; }
@@ -69,17 +78,12 @@
 </nav>
 @endsection
 @section('content')
-<div class="alert alert-warning-soft show flex items-center mb-4 mt-4" role="alert">
-    <i data-lucide="alert-triangle" class="w-5 h-5 mr-2"></i>
-    MOCKUP — ปุ่มบันทึกยังไม่ทำงาน ข้อมูลทั้งหมดเป็นตัวอย่าง
-</div>
-
-<div class="pg-head intro-y">
+<div class="pg-head intro-y" style="margin-top:1.25rem">
     <h2>{{ $mode === 'create' ? 'เพิ่ม SalePage ใหม่' : 'แก้ไข: ' . $page['name'] }}</h2>
     <div class="pg-actions">
         <a href="{{ route('salepage_setting') }}" class="btn btn-outline-secondary">ยกเลิก</a>
-        <button type="button" class="btn btn-outline-primary" onclick="toast('MOCKUP: บันทึกฉบับร่างแล้ว')">บันทึกฉบับร่าง</button>
-        <button type="button" class="btn btn-primary" onclick="toast('MOCKUP: เผยแพร่แล้ว')">บันทึกและเผยแพร่</button>
+        <button type="button" class="btn btn-outline-primary" id="btnDraft" onclick="saveForm('draft')">บันทึกฉบับร่าง</button>
+        <button type="button" class="btn btn-primary" id="btnPub" onclick="saveForm('active')">บันทึกและเผยแพร่</button>
     </div>
 </div>
 
@@ -99,25 +103,31 @@
                 <div class="grid grid-cols-12 gap-5">
                     <div class="col-span-12 lg:col-span-7">
                         <label class="form-label">ชื่อ SalePage (ภายใน)</label>
-                        <input type="text" class="form-control" id="f-name" value="{{ $page['name'] ?? '' }}" placeholder="เช่น Peem Coffee Plus 39 in 1">
+                        <input type="text" class="form-control" id="f-name" maxlength="150" placeholder="เช่น Peem Coffee Plus 39 in 1">
                         <label class="form-label mt-4">Slug (ลิงก์) <span class="text-slate-400 text-xs">— ตั้งแล้วแก้ไม่ได้หลังเผยแพร่ เพราะลิงก์ถูกแปะใน Line OA</span></label>
                         <div class="flex"><span class="px-3 py-2 bg-slate-100 border rounded-l text-slate-500">/sp/</span>
-                            <input type="text" class="form-control rounded-l-none" value="{{ $page['slug'] ?? '' }}" placeholder="peem-coffee-plus"></div>
+                            <input type="text" class="form-control rounded-l-none" id="f-slug" maxlength="100" placeholder="peem-coffee-plus"></div>
+                        <div class="text-xs text-slate-500 mt-1" id="slugNote">ใช้ได้เฉพาะ a-z 0-9 และขีดกลาง (-)</div>
                         <label class="form-label mt-4">ข้อความบนปุ่ม CTA (มุมขวาบนของหน้า)</label>
-                        <input type="text" class="form-control" id="f-cta" value="ดูโปรโมชัน">
+                        <input type="text" class="form-control" id="f-cta" maxlength="50" value="ดูโปรโมชัน">
                         <div class="grid grid-cols-2 gap-4 mt-4">
-                            <div><label class="form-label">เริ่มเผยแพร่</label><input type="date" class="form-control"></div>
-                            <div><label class="form-label">สิ้นสุด (ไม่ใส่ = ไม่จำกัด)</label><input type="date" class="form-control"></div>
+                            <div><label class="form-label">เริ่มเผยแพร่</label><input type="date" class="form-control" id="f-start"></div>
+                            <div><label class="form-label">สิ้นสุด (ไม่ใส่ = ไม่จำกัด)</label><input type="date" class="form-control" id="f-end"></div>
                         </div>
                         <label class="form-label mt-4">สถานะ</label>
-                        <select class="form-select w-56"><option>ฉบับร่าง</option><option {{ ($page['status'] ?? '') === 'active' ? 'selected' : '' }}>เปิดใช้งาน</option><option>ปิดใช้งาน</option></select>
+                        <div><span class="pill zero" id="f-status">ฉบับร่าง</span> <span class="text-xs text-slate-500 ml-2">เปลี่ยนด้วยปุ่ม "บันทึกฉบับร่าง" / "บันทึกและเผยแพร่" ด้านบน</span></div>
                     </div>
                     <div class="col-span-12 lg:col-span-5">
                         <label class="form-label">รูปแชร์ (og:image) — แสดงตอนแชร์ใน Line/Facebook</label>
-                        <div class="border-2 border-dashed rounded-md p-8 text-center text-slate-400"><i data-lucide="image" class="w-8 h-8 mx-auto mb-2"></i>ลากรูปมาวาง หรือคลิกเลือก</div>
-                        <div class="text-xs mt-2" style="color:#dc2626">* ขนาดรูปที่แนะนำ 1200 × 630 px (อัตราส่วน 1.91:1) ไฟล์ JPG หรือ PNG ขนาดไม่เกิน 1 MB</div>
+                        <label class="block border-2 border-dashed rounded-md p-4 text-center text-slate-400 cursor-pointer" id="ogDrop" style="min-height:120px">
+                            <div id="ogEmpty"><i data-lucide="image" class="w-8 h-8 mx-auto mb-2"></i>คลิกเพื่อเลือกรูป</div>
+                            <img id="ogPrev" style="display:none; max-height:160px; margin:0 auto; border-radius:.5rem">
+                            <input type="file" id="ogFile" accept="image/jpeg,image/png,image/webp" style="display:none">
+                        </label>
+                        <button type="button" class="text-xs text-danger mt-1" id="ogClear" style="display:none">ลบรูป</button>
+                        <div class="text-xs mt-2" style="color:#dc2626">* ขนาดรูปที่แนะนำ 1200 × 630 px (อัตราส่วน 1.91:1) ไฟล์ JPG หรือ PNG ขนาดไม่เกิน 2 MB</div>
                         <label class="form-label mt-4">ข้อความแชร์ (og:title)</label>
-                        <input type="text" class="form-control" value="Peem Coffee Plus 39 in 1 โปรพิเศษสั่งวันนี้">
+                        <input type="text" class="form-control" id="f-ogtitle" maxlength="150" placeholder="ข้อความที่แสดงตอนแชร์ลิงก์">
                     </div>
                 </div>
             </div>
@@ -152,13 +162,13 @@
                 <div class="grid grid-cols-12 gap-5">
                     <div class="col-span-12 lg:col-span-7">
                         <label class="form-label">ลิงก์สาธารณะ</label>
-                        <div class="flex"><input class="form-control" readonly value="http://localhost:8080/sp/{{ $page['slug'] ?? 'your-slug' }}"><button class="btn btn-outline-secondary ml-2" type="button" onclick="toast('คัดลอกลิงก์แล้ว')">คัดลอก</button></div>
+                        <div class="flex"><input class="form-control" readonly id="pubLink" value=""><button class="btn btn-outline-secondary ml-2" type="button" onclick="copyLink()">คัดลอก</button></div>
                         <label class="form-label mt-4">รูปแบบลิงก์ Affiliate (สมาชิกแต่ละคน)</label>
-                        <div class="p-3 bg-slate-50 rounded text-sm"><code>/sp/{{ $page['slug'] ?? 'your-slug' }}?ref=<span class="text-primary">รหัสสมาชิก</span></code>
+                        <div class="p-3 bg-slate-50 rounded text-sm"><code>/sp/<span id="slugEcho">your-slug</span>?ref=<span class="text-primary">รหัสสมาชิก</span></code>
                             <div class="text-xs text-slate-500 mt-1">ระบบบันทึกรหัสผู้แชร์ลงออเดอร์ เพื่อใช้คำนวณโบนัส (ขั้นถัดไป)</div></div>
-                        <div class="mt-4"><a class="btn btn-outline-primary" target="_blank" href="/sp/{{ $page['slug'] ?? 'peem-coffee-plus' }}?ref=0534768">ดูหน้า SalePage (ตัวอย่าง) <i data-lucide="external-link" class="w-4 h-4 ml-2"></i></a></div>
+                        <div class="mt-4" id="previewWrap" style="display:none"><a class="btn btn-outline-primary" target="_blank" id="previewBtn" href="#">ดูหน้า SalePage <i data-lucide="external-link" class="w-4 h-4 ml-2"></i></a><span class="text-xs text-slate-500 ml-2">ฉบับร่าง/ปิดใช้งานดูได้เฉพาะแอดมิน (preview)</span></div>
                         <label class="form-label mt-4">ตัวอย่างลิงก์ของสมาชิก 0534768</label>
-                        <input class="form-control" readonly value="http://localhost:8080/sp/{{ $page['slug'] ?? 'your-slug' }}?ref=0534768">
+                        <input class="form-control" readonly id="refLink" value="">
                     </div>
                     <div class="col-span-12 lg:col-span-5">
                         <label class="form-label">QR Code (สำหรับไวนิล/แผ่นพับ)</label>
@@ -183,25 +193,58 @@
 <script src="{{ asset('backend/dist/summernote-0.8.18-dist/summernote-lite.min.js') }}"></script>
 <script>
 const PRODUCTS = @json($products);
+const INITIAL = @json($initial);
+const SAVE_URL = @json($mode === 'create' ? route('salepage_setting.store') : route('salepage_setting.update', $page['id']));
+const UPLOAD_URL = @json(route('salepage_setting.upload'));
+const CSRF = @json(csrf_token());
+const ORIGIN = location.origin;
 const baht = n => Number(n).toLocaleString('th-TH');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function refreshIcons(){ if (window.lucide && lucide.icons) lucide.createIcons({icons: lucide.icons, nameAttr: 'data-lucide'}); }
-function toast(m){ if (window.Swal) Swal.fire({toast:true, position:'top-end', timer:1800, showConfirmButton:false, icon:'info', title:m}); else alert(m); }
+function toast(m, icon){ if (window.Swal) Swal.fire({toast:true, position:'top-end', timer:2200, showConfirmButton:false, icon: icon||'info', title:m}); else alert(m); }
+function fail(msg){ if (window.Swal) Swal.fire({icon:'error', title:'บันทึกไม่สำเร็จ', html: esc(msg).replace(/\n/g,'<br>')}); else alert(msg); }
+
+const STATUS_LABEL = {draft:['ฉบับร่าง','zero'], active:['เปิดใช้งาน','ok'], inactive:['ปิดใช้งาน','bad']};
+let STATUS = INITIAL ? INITIAL.status : 'draft';
+let PUBLISHED = INITIAL ? INITIAL.published : false;
+let OG = INITIAL ? INITIAL.og_image : null;
+
+/* ───────── อัปโหลดรูป ───────── */
+async function uploadImage(file){
+  const fd = new FormData(); fd.append('file', file);
+  const r = await fetch(UPLOAD_URL, {method:'POST', headers:{'X-CSRF-TOKEN':CSRF, 'Accept':'application/json'}, body: fd});
+  const j = await r.json().catch(()=>({ok:false, message:'อัปโหลดไม่สำเร็จ'}));
+  if (!r.ok || !j.ok) throw new Error(j.message || 'อัปโหลดไม่สำเร็จ');
+  return j.url;
+}
+function setOg(url){
+  OG = url || null;
+  document.getElementById('ogPrev').style.display = OG ? '' : 'none';
+  document.getElementById('ogPrev').src = OG || '';
+  document.getElementById('ogEmpty').style.display = OG ? 'none' : '';
+  document.getElementById('ogClear').style.display = OG ? '' : 'none';
+}
+document.getElementById('ogFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { setOg(await uploadImage(f)); } catch (err) { fail(err.message); }
+  e.target.value = '';
+});
+document.getElementById('ogClear').addEventListener('click', () => setOg(null));
 
 /* ───────── บล็อกเนื้อหา ───────── */
 const BLOCK_META = {
   video:{label:'วิดีโอ', icon:'video'}, text:{label:'ข้อความ', icon:'type'},
   carousel:{label:'สไลด์รูป', icon:'image'}, guarantee:{label:'รับประกัน', icon:'shield-check'}
 };
+const thumbHtml = u => `<div class="thumb" data-url="${esc(u)}"><img src="${esc(u)}"><button type="button" class="thumb-x" title="ลบรูป">×</button></div>`;
 function blockBody(type, d){
-  if (type==='video') return `<label class="form-label text-xs">ลิงก์วิดีโอ</label><input class="form-control b-url" value="${esc(d.url)}" placeholder="https://youtu.be/...">`;
-  if (type==='carousel') return `<div class="text-xs text-slate-500 mb-2">รูปสไลด์ (ลากเรียงได้ในเวอร์ชันจริง)</div><div class="flex gap-2 overflow-x-auto b-thumbs">${Array.from({length:d.n||6},(_,i)=>`<div class="w-16 h-16 bg-slate-200 rounded flex items-center justify-center text-xs text-slate-500 shrink-0">${i+1}</div>`).join('')}<button type="button" class="w-16 h-16 border-2 border-dashed rounded text-slate-400 shrink-0 b-addimg">+</button></div>`;
-  return `<label class="form-label text-xs">หัวข้อ</label><input class="form-control b-title mb-2" value="${esc(d.title)}"><textarea class="b-sn">${d.body||''}</textarea>`;
+  if (type==='video') return `<label class="form-label text-xs">ลิงก์วิดีโอ (YouTube หรือไฟล์ .mp4)</label><input class="form-control b-url" value="${esc(d.url)}" placeholder="https://youtu.be/...">`;
+  if (type==='carousel') return `<div class="text-xs text-slate-500 mb-2">รูปสไลด์ (JPG/PNG/WebP ไม่เกิน 2 MB ต่อรูป) — ใช้ปุ่ม ขึ้น/ลง ที่รูปไม่ได้ ให้ลบแล้วอัปโหลดตามลำดับ</div><div class="thumbs b-thumbs">${(d.images||[]).map(thumbHtml).join('')}<label class="thumb-add" title="เพิ่มรูป">+<input type="file" class="b-file" accept="image/jpeg,image/png,image/webp" multiple style="display:none"></label></div>`;
+  return `<label class="form-label text-xs">หัวข้อ</label><input class="form-control b-title mb-2" maxlength="150" value="${esc(d.title)}"><textarea class="b-sn">${d.body||''}</textarea>`;
 }
 function addBlock(type, d){
   d = d || {}; const m = BLOCK_META[type];
-  const el = document.createElement('div');
-  el.className = 'blk'; el.dataset.type = type;
+  const el = document.createElement('div'); el.className = 'blk'; el.dataset.type = type;
   el.innerHTML = `<div class="blk-head">
       <span class="blk-handle" draggable="true"><i data-lucide="grip-vertical" class="w-5 h-5"></i></span>
       <i data-lucide="${m.icon}" class="w-4 h-4 text-slate-500"></i><span class="font-medium">${m.label}</span>
@@ -213,84 +256,119 @@ function addBlock(type, d){
     <div class="blk-body">${blockBody(type, d)}</div>`;
   document.getElementById('blocks').appendChild(el);
   const sn = el.querySelector('.b-sn');
-  if (sn && $.fn.summernote) $(sn).summernote({height:110, toolbar:[['style',['bold','italic']],['para',['ul','paragraph']],['insert',['link']]], callbacks:{onChange: renderPreview}});
+  if (sn && $.fn.summernote) $(sn).summernote({height:110, toolbar:[['style',['bold','italic']],['para',['ul','paragraph']]], callbacks:{onChange: renderPreview}});
   refreshIcons(); renderPreview();
   return el;
 }
 $('#blocks').on('click', '.b-del', function(){ $(this).closest('.blk').remove(); renderPreview(); })
   .on('click', '.b-up', function(){ const b=$(this).closest('.blk'); b.prev().before(b); renderPreview(); })
   .on('click', '.b-down', function(){ const b=$(this).closest('.blk'); b.next().after(b); renderPreview(); })
-  .on('click', '.b-addimg', function(){ const t=$(this).closest('.b-thumbs'); $(this).before(`<div class="w-16 h-16 bg-slate-200 rounded flex items-center justify-center text-xs text-slate-500 shrink-0">${t.children().length}</div>`); renderPreview(); })
-  .on('input', 'input,textarea', renderPreview);
+  .on('click', '.thumb-x', function(){ $(this).closest('.thumb').remove(); renderPreview(); })
+  .on('input', 'input,textarea', renderPreview)
+  .on('change', '.b-file', async function(){
+    const box = $(this).closest('.b-thumbs'), add = $(this).closest('.thumb-add');
+    for (const f of this.files) {
+      try { add.before(thumbHtml(await uploadImage(f))); } catch (err) { fail(f.name + ': ' + err.message); }
+    }
+    this.value = ''; renderPreview();
+  });
 
 /* ลากเรียงลำดับ (HTML5 drag & drop จับที่ handle) */
 let dragEl = null;
-document.getElementById('blocks').addEventListener('dragstart', e => {
+const blocksEl = document.getElementById('blocks');
+blocksEl.addEventListener('dragstart', e => {
   const h = e.target.closest('.blk-handle'); if (!h) return;
   dragEl = h.closest('.blk'); dragEl.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move';
   try { e.dataTransfer.setDragImage(dragEl, 20, 20); } catch(_){}
 });
-document.getElementById('blocks').addEventListener('dragover', e => {
+blocksEl.addEventListener('dragover', e => {
   if (!dragEl) return; e.preventDefault();
   const over = e.target.closest('.blk'); document.querySelectorAll('.blk.over').forEach(x=>x.classList.remove('over'));
   if (over && over !== dragEl) over.classList.add('over');
 });
-document.getElementById('blocks').addEventListener('drop', e => {
+blocksEl.addEventListener('drop', e => {
   if (!dragEl) return; e.preventDefault();
   const over = e.target.closest('.blk'); if (over && over !== dragEl) over.before(dragEl);
 });
-document.getElementById('blocks').addEventListener('dragend', () => {
+blocksEl.addEventListener('dragend', () => {
   document.querySelectorAll('.blk').forEach(x=>x.classList.remove('dragging','over')); dragEl = null; renderPreview();
 });
 
+// ทำความสะอาด HTML ก่อนแสดงในตัวอย่าง (ตัด script/iframe และ on* attribute) — ฝั่งเซิร์ฟเวอร์ strip_tags ซ้ำอีกชั้นตอนบันทึก
+function safeHtml(html){
+  const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(n => n.remove());
+  doc.body.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /^\s*javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
+  return doc.body.innerHTML;
+}
+function snCode(b){ const sn=b.querySelector('.b-sn'); return safeHtml($.fn.summernote && sn ? $(sn).summernote('code') : (sn?.value||'')); }
+function blocksData(){
+  return [...document.querySelectorAll('#blocks .blk')].map(b => {
+    const t = b.dataset.type;
+    if (t==='video') return {type:t, url:b.querySelector('.b-url').value.trim()};
+    if (t==='carousel') return {type:t, images:[...b.querySelectorAll('.thumb')].map(x=>x.dataset.url)};
+    return {type:t, title:b.querySelector('.b-title').value.trim(), body:snCode(b)};
+  });
+}
+
 /* ───────── เซตโปรโมชัน (การ์ด) ───────── */
-const SEED = [
-  {name:'ชุด A', pid:101, qty:1, price:350, ship:'flat', badge:'', on:true},
-  {name:'ชุด B', pid:101, qty:2, price:600, ship:'flat', badge:'ขายดี', on:true},
-  {name:'ชุดสุดคุ้ม', pid:101, qty:4, price:950, ship:'free', badge:'สุดคุ้ม', on:true},
-];
 const prodOpts = sel => PRODUCTS.map(p=>`<option value="${p.id}" ${p.id==sel?'selected':''}>${esc(p.name)} (฿${baht(p.retail)})</option>`).join('');
 function addOffer(o){
-  o = (o && o.name) ? o : {name:'ชุดใหม่', pid:101, qty:1, price:350, ship:'flat', badge:'', on:true};
-  const c = document.createElement('div'); c.className = 'ocard'; c.dataset.ship = o.ship;
+  if (!PRODUCTS.length) { fail('ยังไม่มีสินค้าที่เปิดขายและตั้งราคาปลีก จึงสร้างเซตไม่ได้'); return; }
+  o = (o && o.name !== undefined) ? o : {id:null, name:'ชุดใหม่', pid:PRODUCTS[0].id, qty:1, price:PRODUCTS[0].retail, ship:'flat', flat:50, badge:'', on:true};
+  const c = document.createElement('div'); c.className = 'ocard'; c.dataset.ship = o.ship; c.dataset.id = o.id || ''; c.dataset.image = o.image || '';
   c.innerHTML = `
    <div class="ocard-head">
      <label class="flex items-center gap-2 mb-0"><input type="checkbox" class="form-check-input o-on" ${o.on?'checked':''}><span class="text-xs text-slate-500">แสดง</span></label>
-     <input class="form-control o-name font-medium" style="max-width:220px" value="${esc(o.name)}" placeholder="ชื่อเซต">
-     <input class="form-control o-badge" style="max-width:130px" value="${esc(o.badge)}" placeholder="ป้าย เช่น ขายดี">
+     <input class="form-control o-name font-medium" style="max-width:220px" maxlength="100" value="${esc(o.name)}" placeholder="ชื่อเซต">
+     <input class="form-control o-badge" style="max-width:130px" maxlength="30" value="${esc(o.badge)}" placeholder="ป้าย เช่น ขายดี">
      <span class="ml-auto o-pill"></span>
      <button type="button" class="p-1 text-danger o-del" title="ลบเซต"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
    </div>
    <div class="ocard-grid">
-     <div class="c12 l6">
-       <label class="form-label text-xs">สินค้า</label><select class="form-select o-pid">${prodOpts(o.pid)}</select></div>
-     <div class="c6 l3">
-       <label class="form-label text-xs">จำนวน (ชิ้น)</label><input type="number" min="1" class="form-control o-qty" value="${o.qty}"></div>
-     <div class="c6 l3">
-       <label class="form-label text-xs">ราคาปลีกรวม (ดึงจากสินค้า)</label><div class="form-control bg-slate-50 o-retail"></div></div>
-     <div class="c6 l3">
-       <label class="form-label text-xs">ราคาเซต (฿)</label><input type="number" min="0" class="form-control o-price" value="${o.price}"></div>
-     <div class="c6 l3">
-       <label class="form-label text-xs">ส่วนลดเทียบปลีก</label><div class="form-control bg-slate-50 o-disc"></div></div>
+     <div class="c12 l6" style="display:flex; gap:.9rem; align-items:center">
+       <div class="oimg o-imgprev">ยังไม่มีรูป</div>
+       <div><div class="text-xs font-medium mb-1">รูปสินค้าของเซต</div>
+         <label class="btn btn-outline-secondary btn-sm" style="cursor:pointer">อัปโหลดรูป<input type="file" class="o-file" accept="image/jpeg,image/png,image/webp" style="display:none"></label>
+         <button type="button" class="text-xs text-danger ml-2 o-imgdel" style="display:none">ลบรูป</button>
+         <div class="text-xs text-slate-500 mt-1">JPG/PNG/WebP ไม่เกิน 2 MB · แนะนำภาพจัตุรัส</div></div>
+     </div>
+     <div class="c12 l6"><label class="form-label text-xs">สินค้า</label><select class="form-select o-pid">${prodOpts(o.pid)}</select></div>
+     <div class="c6 l3"><label class="form-label text-xs">จำนวน (ชิ้น)</label><input type="number" min="1" max="99" class="form-control o-qty" value="${o.qty}"></div>
+     <div class="c6 l3"><label class="form-label text-xs">ราคาปลีกรวม (ดึงจากสินค้า)</label><div class="form-control bg-slate-50 o-retail"></div></div>
+     <div class="c6 l3"><label class="form-label text-xs">ราคาเซต (฿)</label><input type="number" min="0" class="form-control o-price" value="${o.price}"></div>
+     <div class="c6 l3"><label class="form-label text-xs">ส่วนลดเทียบปลีก</label><div class="form-control bg-slate-50 o-disc"></div></div>
      <div class="c12 l6">
        <label class="form-label text-xs">ค่าจัดส่งของเซตนี้ (ตั้งตามโปร ไม่ใช้สูตรเดิม)</label>
        <div class="flex items-center gap-3 flex-wrap">
          <div class="seg o-seg"><button type="button" data-v="flat">เก็บค่าส่ง</button><button type="button" data-v="free">ส่งฟรี</button></div>
-         <input type="number" min="0" class="form-control o-flat" style="width:110px" value="50" placeholder="฿"><span class="o-flatlbl text-slate-500 text-sm">บาท / ออเดอร์</span>
+         <input type="number" min="0" max="10000" class="form-control o-flat" style="width:110px" value="${o.flat ?? 50}" placeholder="฿"><span class="o-flatlbl text-slate-500 text-sm">บาท / ออเดอร์</span>
        </div></div>
    </div>`;
   document.getElementById('offers').appendChild(c);
+  setOfferImage(c, o.image);
   refreshIcons(); recalc();
 }
-$('#offers').on('input change', 'input,select', recalc)
+function setOfferImage(c, url){
+  c.dataset.image = url || '';
+  const box = c.querySelector('.o-imgprev');
+  box.innerHTML = url ? `<img src="${esc(url)}" alt="">` : 'ยังไม่มีรูป';
+  c.querySelector('.o-imgdel').style.display = url ? '' : 'none';
+}
+$('#offers').on('change', '.o-file', async function(){
+  const c = this.closest('.ocard'); const f = this.files[0]; this.value = ''; if (!f) return;
+  try { setOfferImage(c, await uploadImage(f)); renderPreview(); } catch (err) { fail(err.message); }
+}).on('click', '.o-imgdel', function(){ setOfferImage(this.closest('.ocard'), null); renderPreview(); });
+$('#offers').on('input change', 'input:not(.o-file),select', recalc)
   .on('click', '.o-del', function(){ $(this).closest('.ocard').remove(); recalc(); })
   .on('click', '.o-seg button', function(){ const c=$(this).closest('.ocard'); c[0].dataset.ship=this.dataset.v; recalc(); });
 
 function offersData(){
   return [...document.querySelectorAll('#offers .ocard')].map(c=>{
-    const p = PRODUCTS.find(x=>x.id==c.querySelector('.o-pid').value);
+    const p = PRODUCTS.find(x=>x.id==c.querySelector('.o-pid').value) || {retail:0};
     const qty = +c.querySelector('.o-qty').value||0, price = +c.querySelector('.o-price').value||0;
-    return {c, p, qty, price, retail:p.retail*qty, name:c.querySelector('.o-name').value, badge:c.querySelector('.o-badge').value,
+    return {c, id: c.dataset.id ? +c.dataset.id : null, image: c.dataset.image || null, pid:+c.querySelector('.o-pid').value, qty, price, retail:p.retail*qty,
+            name:c.querySelector('.o-name').value.trim(), badge:c.querySelector('.o-badge').value.trim(),
             on:c.querySelector('.o-on').checked, ship:c.dataset.ship, flat:+c.querySelector('.o-flat').value||0};
   });
 }
@@ -311,22 +389,59 @@ function recalc(){
 /* ───────── ตัวอย่างมือถือ ───────── */
 function renderPreview(){
   const pv = document.getElementById('pv'); if (!pv) return;
-  let h = `<div class="pv-head"><span>Peem Coffee Plus</span><span class="pv-cta">${esc(document.getElementById('f-cta').value||'ดูโปรโมชัน')}</span></div>`;
+  const nm = document.getElementById('f-name').value.trim() || 'SalePage';
+  let h = `<div class="pv-head"><span>${esc(nm)}</span><span class="pv-cta">${esc(document.getElementById('f-cta').value||'ดูโปรโมชัน')}</span></div>`;
   const list = offersData().filter(o=>o.on);
-  const offersHtml = `<div class="pv-offers"><h4>โปรโมชัน Peem Coffee Plus</h4>` + (list.length ? list.map(o=>`<div class="pv-offer ${o.badge?'hot':''}">${o.badge?`<span class="tag">${esc(o.badge)}</span>`:''}<div><b>${esc(o.name)}</b> · ${o.qty} ห่อ</div><div><span class="pv-price">${baht(o.price)} บาท</span> ${o.retail>o.price?`<s class="text-slate-400">${baht(o.retail)}</s>`:''} <span class="text-slate-500">${shipText(o)}</span></div><span class="pv-buy">สั่งซื้อ</span></div>`).join('') : '<div class="text-slate-400 text-xs">ยังไม่มีเซตที่แสดง</div>') + `</div>`;
+  const offersHtml = `<div class="pv-offers"><h4>โปรโมชัน</h4>` + (list.length ? list.map(o=>`<div class="pv-offer ${o.badge?'hot':''}">${o.badge?`<span class="tag">${esc(o.badge)}</span>`:''}<div class="pv-row">${o.image?`<img src="${esc(o.image)}" alt="">`:''}<div><div><b>${esc(o.name)}</b> · ${o.qty} ชิ้น</div><div><span class="pv-price">${baht(o.price)} บาท</span> ${o.retail>o.price?`<s class="text-slate-400">${baht(o.retail)}</s>`:''} <span class="text-slate-500">${shipText(o)}</span></div></div></div><span class="pv-buy">สั่งซื้อ</span></div>`).join('') : '<div class="text-slate-400 text-xs">ยังไม่มีเซตที่แสดง</div>') + `</div>`;
   let offersDone = false;
   document.querySelectorAll('#blocks .blk').forEach(b=>{
     const t = b.dataset.type;
     if (t==='guarantee' && !offersDone){ h += offersHtml; offersDone = true; }
-    if (t==='video') h += `<div class="pv-video"><div class="pv-play">▶</div>${esc(b.querySelector('.b-url')?.value ? 'วิดีโอเปิดหน้า' : 'ยังไม่ได้ใส่ลิงก์วิดีโอ')}</div>`;
-    else if (t==='text'){ const sn=b.querySelector('.b-sn'); const body = $.fn.summernote && sn ? $(sn).summernote('code') : (sn?.value||''); h += `<div class="pv-text"><h4>${esc(b.querySelector('.b-title')?.value)}</h4><div class="body">${body}</div></div>`; }
-    else if (t==='carousel'){ const n=b.querySelectorAll('.b-thumbs > div').length; h += `<div class="pv-slide">สไลด์รูป 1/${n}<div class="pv-dots">${'<i></i>'.repeat(Math.min(n,6))}</div></div>`; }
-    else if (t==='guarantee'){ const sn=b.querySelector('.b-sn'); const body = $.fn.summernote && sn ? $(sn).summernote('code') : (sn?.value||''); h += `<div class="pv-guar"><b>${esc(b.querySelector('.b-title')?.value)}</b>${body}</div>`; }
+    if (t==='video') h += `<div class="pv-video"><div class="pv-play">▶</div>${b.querySelector('.b-url')?.value ? 'วิดีโอเปิดหน้า' : 'ยังไม่ได้ใส่ลิงก์วิดีโอ'}</div>`;
+    else if (t==='text') h += `<div class="pv-text"><h4>${esc(b.querySelector('.b-title')?.value)}</h4><div class="body">${snCode(b)}</div></div>`;
+    else if (t==='carousel'){ const th=[...b.querySelectorAll('.thumb')]; h += `<div class="pv-slide">${th.length ? `<img src="${esc(th[0].dataset.url)}">` : 'ยังไม่มีรูป'}<div class="pv-dots">${'<i></i>'.repeat(Math.min(th.length,6))}</div></div>`; }
+    else if (t==='guarantee') h += `<div class="pv-guar"><b>${esc(b.querySelector('.b-title')?.value)}</b>${snCode(b)}</div>`;
   });
   if (!offersDone) h += offersHtml;
   pv.innerHTML = h;
 }
 document.getElementById('f-cta').addEventListener('input', renderPreview);
+document.getElementById('f-name').addEventListener('input', renderPreview);
+
+/* ───────── ลิงก์ / สถานะ ───────── */
+function syncLinks(){
+  const slug = document.getElementById('f-slug').value.trim() || 'your-slug';
+  document.getElementById('slugEcho').textContent = slug;
+  document.getElementById('pubLink').value = `${ORIGIN}/sp/${slug}`;
+  document.getElementById('refLink').value = `${ORIGIN}/sp/${slug}?ref=0534768`;
+  if (INITIAL) { document.getElementById('previewWrap').style.display = ''; document.getElementById('previewBtn').href = `/sp/${INITIAL.slug}?preview=1&ref=0534768`; }
+}
+function copyLink(){ const i = document.getElementById('pubLink'); i.select(); document.execCommand('copy'); toast('คัดลอกลิงก์แล้ว', 'success'); }
+function showStatus(){ const [t,c] = STATUS_LABEL[STATUS]; const el = document.getElementById('f-status'); el.textContent = t; el.className = 'pill ' + c; }
+document.getElementById('f-slug').addEventListener('input', syncLinks);
+
+/* ───────── บันทึก ───────── */
+let saving = false;
+async function saveForm(kind){
+  if (saving) return;
+  const status = kind === 'active' ? 'active' : (PUBLISHED ? 'inactive' : 'draft');
+  const body = {
+    name: document.getElementById('f-name').value.trim(), slug: document.getElementById('f-slug').value.trim(), status,
+    cta: document.getElementById('f-cta').value.trim(), og_title: document.getElementById('f-ogtitle').value.trim(), og_image: OG,
+    start_at: document.getElementById('f-start').value || null, end_at: document.getElementById('f-end').value || null,
+    blocks: blocksData(),
+    offers: offersData().map(o => ({id:o.id, image:o.image, name:o.name, badge:o.badge, pid:o.pid, qty:o.qty, price:o.price, ship:o.ship, flat:o.flat, on:o.on})),
+  };
+  saving = true; document.getElementById('btnDraft').disabled = document.getElementById('btnPub').disabled = true;
+  try {
+    const r = await fetch(SAVE_URL, {method:'POST', headers:{'Content-Type':'application/json', 'X-CSRF-TOKEN':CSRF, 'Accept':'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json().catch(()=>({ok:false, message:'เซิร์ฟเวอร์ตอบกลับผิดปกติ (' + r.status + ')'}));
+    if (!r.ok || !j.ok) { fail(j.message || 'บันทึกไม่สำเร็จ'); return; }
+    toast(kind === 'active' ? 'เผยแพร่เรียบร้อย' : 'บันทึกเรียบร้อย', 'success');
+    setTimeout(() => { location.href = j.redirect; }, 700);
+  } catch (err) { fail(err.message); }
+  finally { saving = false; document.getElementById('btnDraft').disabled = document.getElementById('btnPub').disabled = false; }
+}
 
 /* ───────── แท็บ + เริ่มต้น ───────── */
 document.querySelectorAll('.sp-tab').forEach(t=>t.addEventListener('click',()=>{
@@ -334,15 +449,21 @@ document.querySelectorAll('.sp-tab').forEach(t=>t.addEventListener('click',()=>{
   t.classList.add('active'); document.getElementById(t.dataset.t).classList.add('active');
 }));
 
-@if ($mode === 'edit')
-addBlock('video', {url:'https://youtu.be/xxxxxxxx'});
-addBlock('text', {title:'มารู้จักโรคไม่ติดต่อเรื้อรัง (NCDs)', body:'<p>วันนี้คุณอาจรู้สึกสบายดี แต่จำได้ไหมว่าวัดความดันหรือตรวจน้ำตาลในเลือดครั้งล่าสุดเมื่อไหร่?</p>'});
-addBlock('carousel', {n:6});
-addBlock('guarantee', {title:'ท้าให้ลอง เห็นผลเมื่อใช้อย่างต่อเนื่อง', body:'<p>ยินดีคืนเงินเต็มจำนวน หากใช้แล้วไม่พอใจ</p>'});
-SEED.forEach(o => addOffer(o));
-@else
-addBlock('video', {url:''}); addOffer();
-@endif
-refreshIcons(); renderPreview();
+if (INITIAL) {
+  document.getElementById('f-name').value = INITIAL.name;
+  document.getElementById('f-slug').value = INITIAL.slug;
+  document.getElementById('f-cta').value = INITIAL.cta || 'ดูโปรโมชัน';
+  document.getElementById('f-ogtitle').value = INITIAL.og_title || '';
+  document.getElementById('f-start').value = INITIAL.start_at || '';
+  document.getElementById('f-end').value = INITIAL.end_at || '';
+  if (INITIAL.published) { document.getElementById('f-slug').disabled = true; document.getElementById('slugNote').textContent = 'เผยแพร่แล้ว — แก้ slug ไม่ได้ เพราะลิงก์ถูกแชร์ไปแล้ว'; }
+  setOg(INITIAL.og_image);
+  INITIAL.blocks.forEach(b => addBlock(b.type, b));
+  INITIAL.offers.forEach(o => addOffer(o));
+} else {
+  addBlock('video', {url:''}); addBlock('text', {title:'', body:''});
+  if (PRODUCTS.length) addOffer();
+}
+showStatus(); syncLinks(); refreshIcons(); renderPreview();
 </script>
 @endsection

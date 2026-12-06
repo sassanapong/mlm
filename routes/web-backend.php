@@ -133,9 +133,13 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::post('action_data_promo_help', 'Backend\PromotionHelpController@action_data_promo_help')->name('action_data_promo_help');
     // END Promotion_help
 
-    // BEGIN SalePage Setting (MOCKUP)
+    // BEGIN SalePage Setting
     Route::get('salepage_setting', 'Backend\SalePageSettingController@index')->name('salepage_setting');
     Route::get('salepage_setting/orders_mock', 'Backend\SalePageSettingController@ordersMock')->name('salepage_setting.orders_mock');
+    Route::post('salepage_setting/upload', 'Backend\SalePageSettingController@upload')->name('salepage_setting.upload');
+    Route::post('salepage_setting', 'Backend\SalePageSettingController@store')->name('salepage_setting.store');
+    Route::post('salepage_setting/{id}/toggle', 'Backend\SalePageSettingController@toggle')->name('salepage_setting.toggle');
+    Route::post('salepage_setting/{id}', 'Backend\SalePageSettingController@update')->name('salepage_setting.update');
     Route::get('salepage_setting/create', 'Backend\SalePageSettingController@create')->name('salepage_setting.create');
     Route::get('salepage_setting/{id}/edit', 'Backend\SalePageSettingController@edit')->name('salepage_setting.edit');
     // END SalePage Setting

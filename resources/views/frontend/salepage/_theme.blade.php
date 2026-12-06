@@ -1,3 +1,4 @@
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet">
 <style>
   :root { --pu:#2a1740; --pu2:#4b2a7a; --gold:#f2c879; --gold2:#f59e0b; --bg:#fbf8ff; --ink:#1f1633; }
   * { box-sizing:border-box; margin:0; padding:0; }
