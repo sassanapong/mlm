@@ -66,7 +66,7 @@
     <div class="afs-card"><small>คำสั่งซื้อจากลิงก์ของฉัน</small><b>{{ number_format($stat->orders ?? 0) }}<span>ออเดอร์</span></b></div>
     <div class="afs-card gold"><small>ยอดขายที่ชำระแล้ว</small><b>฿{{ number_format($stat->paid_total ?? 0) }}<span>{{ number_format($stat->paid_orders ?? 0) }} ออเดอร์</span></b></div>
     <div class="afs-card"><small>รอชำระ / รอตรวจสลิป</small><b>{{ number_format($stat->waiting ?? 0) }}<span>ออเดอร์</span></b></div>
-    <div class="afs-card soft"><small>โบนัส Affiliate</small><b>รอกำหนดอัตรา</b></div>
+    <div class="afs-card gold"><small>โบนัส Fast Start ที่ได้รับ</small><b>฿{{ number_format($fsTotal->net ?? 0, 2) }}<span>{{ number_format($fsTotal->n ?? 0) }} ออเดอร์</span></b><small style="margin-top:.2rem">สุทธิหลังหักภาษี 3% (ก่อนภาษี ฿{{ number_format($fsTotal->gross ?? 0, 2) }})</small></div>
   </div>
 
   <div class="afs-grid">
@@ -77,13 +77,14 @@
       @else
       <select id="afsStatus" class="afs-sel"><option value="">ทุกสถานะ</option><option>รอชำระ</option><option>รอตรวจสลิป</option><option>ชำระแล้ว รอจัดส่ง</option><option>กำลังจัดส่ง</option><option>จัดส่งเรียบร้อย</option><option>ไม่สำเร็จ</option><option>ยกเลิก</option></select>
       <div class="afs-scroll"><table class="afs-tbl" id="afsOrders">
-        <thead><tr><th>วันที่</th><th>รหัสคำสั่งซื้อ</th><th>เซต</th><th>ผู้ซื้อ</th><th class="r">ยอดชำระ</th><th>สถานะ</th></tr></thead>
+        <thead><tr><th>วันที่</th><th>รหัสคำสั่งซื้อ</th><th>เซต</th><th>ผู้ซื้อ</th><th class="r">ยอดชำระ</th><th>สถานะ</th><th class="r">โบนัสที่ได้</th></tr></thead>
         <tbody>
         @foreach($myOrders as $k => $o)
           @php [$lb, $cl] = $stText($o); $snap = json_decode($o->offer_snapshot, true); @endphp
           <tr class="afs-row" data-k="{{ $k }}"><td data-order="{{ strtotime($o->created_at) }}">{{ date('d/m/y H:i', strtotime($o->created_at)) }}</td><td>{{ $o->code_order }}</td>
             <td><span class="afs-offer">@if($o->offer_image)<img src="{{ $o->offer_image }}" alt="">@else<i class="afs-noimg"></i>@endif<span>{{ $snap['offer']['name'] ?? '-' }}</span></span></td><td>{{ $mask($o->name) }}</td>
-            <td class="r" data-order="{{ $o->total_price }}">฿{{ number_format($o->total_price) }}</td><td><span class="afs-pill {{ $cl }}">{{ $lb }}</span></td></tr>
+            <td class="r" data-order="{{ $o->total_price }}">฿{{ number_format($o->total_price) }}</td><td><span class="afs-pill {{ $cl }}">{{ $lb }}</span></td>
+            <td class="r" data-order="{{ $o->fs_net }}">@if($o->fs_paid)@if($o->fs_net > 0)<b style="color:#15803d">+฿{{ number_format($o->fs_net, 2) }}</b>@else<span style="color:#b45309" title="{{ $o->fs_note ?: 'ไม่ได้รับ' }}">฿0 {{ $o->fs_note ? '(' . $o->fs_note . ')' : '' }}</span>@endif @elseif(in_array((int) $o->order_status_id_fk, [1,3,8]))<span style="color:#9a8db3">-</span>@else<span style="color:#9a8db3">รอคำนวณ</span>@endif</td></tr>
         @endforeach
         </tbody></table></div>
       @endif
@@ -121,6 +122,7 @@
             'offer' => $snap['offer']['name'] ?? '-', 'img' => $o->offer_image, 'buyer' => $mask($o->name), 'tel' => $o->tel, 'address' => $o->full_address,
             'pay' => $o->pay_type === 'transfer' ? 'โอนเงิน (แนบสลิป)' : 'PaySo', 'lines' => $snap['lines'] ?? [],
             'sum' => (float) $o->sum_price, 'ship' => (float) $o->shipping_price, 'total' => (float) $o->total_price, 'pv' => (int) $o->pv_total,
+            'fs_paid' => $o->fs_paid, 'fs_net' => $o->fs_net, 'fs_gross' => $o->fs_gross, 'fs_rate' => $o->fs_rate, 'fs_level' => $o->fs_level, 'fs_note' => $o->fs_note,
             'tracking' => $o->tracking_no, 'carrier' => \App\Support\Carrier::name($o->tracking_type),
         ];
     })->values();
@@ -188,6 +190,15 @@ document.addEventListener('DOMContentLoaded', function () {
       + '<div class="afsm-row"><span>ค่าจัดส่ง</span><span>' + (o.ship > 0 ? baht(o.ship) : 'ส่งฟรี') + '</span></div>'
       + '<div class="afsm-row tot"><span>รวม</span><span>' + baht(o.total) + '</span></div>'
       + '<div class="afsm-row"><span>PV ที่บันทึกไว้</span><span>' + o.pv.toLocaleString('th-TH') + '</span></div>';
+    h += '<div class="afsm-h">โบนัส Fast Start ของฉัน</div>';
+    if (o.fs_paid) {
+      h += '<div class="afsm-row"><span>อัตรา (ชั้น ' + o.fs_level + ')</span><span>' + o.fs_rate + '% ของ PV ' + o.pv.toLocaleString('th-TH') + '</span></div>'
+        + '<div class="afsm-row"><span>ก่อนหักภาษี 3%</span><span>' + baht(o.fs_gross) + '</span></div>'
+        + '<div class="afsm-row tot"><span>ได้รับสุทธิ</span><span>' + baht(o.fs_net) + '</span></div>'
+        + (o.fs_note ? '<div class="afsm-row"><span>หมายเหตุ</span><span style="color:#b45309">ไม่ได้รับโบนัส: ' + esc(o.fs_note) + '</span></div>' : '');
+    } else {
+      h += '<div class="afsm-row"><span>สถานะโบนัส</span><span>' + (o.cls === 'wait' || o.cls === 'bad' ? 'จ่ายเมื่อออเดอร์ได้รับอนุมัติ' : 'รอคำนวณ') + '</span></div>';
+    }
     $('#afsM-body').html(h);
     bootstrap.Modal.getOrCreateInstance(document.getElementById('afsModal')).show();
   }

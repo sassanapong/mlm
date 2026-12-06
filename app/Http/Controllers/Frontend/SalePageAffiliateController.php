@@ -61,6 +61,23 @@ class SalePageAffiliateController extends Controller
 
         $orders = (clone $mine)->orderByDesc('id')->limit(500)
             ->get(['code_order', 'created_at', 'name', 'total_price', 'shipping_price', 'sum_price', 'pv_total', 'order_status_id_fk', 'pay_type', 'offer_snapshot', 'province_id', 'district_id', 'tambon_id', 'tracking_no', 'tel', 'house_no', 'moo', 'road', 'zipcode', 'salepage_offer_id', 'tracking_type']);
+        // โบนัส Fast Start ที่ฉันได้จากแต่ละออเดอร์ (จ่ายทันทีตอนอนุมัติ) — ดึงจากรายงานที่จ่ายจริง
+        $fsRows = \DB::table('report_bonus_register')->where('user_name', $ref)->where('type', 'jangpv')
+            ->whereIn('code_order', $orders->pluck('code_order'))
+            ->get(['code_order', 'g', 'percen', 'bonus_full', 'bonus', 'remark_transfer'])->keyBy('code_order');
+        $fsTotal = \DB::table('report_bonus_register')->where('user_name', $ref)->where('type', 'jangpv')
+            ->whereIn('code_order', (clone $mine)->select('code_order'))
+            ->selectRaw('coalesce(sum(bonus),0) as net, coalesce(sum(bonus_full),0) as gross, count(*) as n')->first();
+        $orders->each(function ($o) use ($fsRows) {
+            $f = $fsRows[$o->code_order] ?? null;
+            $o->fs_paid = (bool) $f;
+            $o->fs_net = $f ? (float) $f->bonus : 0;
+            $o->fs_gross = $f ? (float) $f->bonus_full : 0;
+            $o->fs_rate = $f ? (float) $f->percen : 0;
+            $o->fs_level = $f ? (int) $f->g : 0;
+            $o->fs_note = $f ? (string) $f->remark_transfer : '';
+        });
+
         $offerImg = \DB::table('salepage_offers')->whereIn('id', $orders->pluck('salepage_offer_id')->unique())->pluck('image', 'id');
         $prov = \DB::table('address_provinces')->whereIn('province_id', $orders->pluck('province_id')->unique())->pluck('province_name', 'province_id');
         $dist = \DB::table('address_districts')->whereIn('district_id', $orders->pluck('district_id')->unique())->pluck('district_name', 'district_id');
@@ -86,7 +103,7 @@ class SalePageAffiliateController extends Controller
             ->orderByDesc('total')->limit(20)->get();
         $names = \DB::table('customers')->whereIn('user_name', $rank->pluck('ref_user_name'))->get(['user_name', 'name', 'last_name', 'profile_img', 'qualification_id'])->keyBy('user_name');
 
-        return ['stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
+        return ['fsTotal' => $fsTotal, 'stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
     }
 
     // หน้าตรวจสอบสถานะ/เช็คพัสดุ (แยกจากหน้า Affiliate) — แสดงออเดอร์ที่ยังอยู่ระหว่างจัดส่งของสมาชิก

@@ -800,6 +800,28 @@ class OrderController extends Controller
             return redirect('order_history')->withWarning('ไม่มีข้อมูลการสั่งซื้อเลขบิลนี้');
         }
 
+        // ออเดอร์ SalePage: เห็นได้เฉพาะแม่ทีมเจ้าของออเดอร์ (มีชื่อ/เบอร์ผู้ซื้อ) และใช้รูปเซตของเซลเพจแทนรูปสินค้าในแคตตาล็อก
+        $o = $orders_detail[0];
+        if (($o->order_source ?? null) === 'salepage') {
+            $me = Auth::guard('c_user')->user();
+            if (!$me || (string) $o->ref_user_name !== (string) $me->user_name) {
+                return redirect('order_history')->withWarning('ไม่มีข้อมูลการสั่งซื้อเลขบิลนี้');
+            }
+            $offer = DB::table('salepage_offers')->select('name', 'image')->where('id', $o->salepage_offer_id)->first();
+            $snap = json_decode((string) $o->offer_snapshot, true) ?: [];
+            $o->sp = (object) [
+                'page' => $snap['page']['name'] ?? '-',
+                'offer' => $offer ? $offer->name : ($snap['offer']['name'] ?? '-'),
+                'link_ref' => $snap['link_ref'] ?? null,
+                'ref_by_phone' => !empty($snap['ref_by_phone']),
+                'ship_mode' => $snap['offer']['ship_mode'] ?? null,
+            ];
+            foreach ($o->product_detail as $row) {
+                $row->sp_image = $offer && $offer->image ? $offer->image : null;
+                $row->sp_offer = $offer ? $offer->name : null;
+            }
+        }
+
         return view('frontend/order-detail', compact('orders_detail'));
     }
 }

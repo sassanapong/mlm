@@ -194,6 +194,7 @@ class SalePageOrderService
             try {
                 $fresh = DB::table('db_orders')->where('id', $order->id)->first();
                 SalePageBonusService::payFastStart($fresh);
+                SalePageBonusService::recordBalancePv($fresh); // PV/2 ให้รอบคืนคำนวณบาลานซ์ต่อ
             } catch (\Throwable $e) {
                 Log::channel('payment')->error('SalePage faststart hook failed', ['code_order' => $order->code_order, 'message' => $e->getMessage()]);
             }

@@ -3526,6 +3526,14 @@ private function setupJangPvUpline(
             })
 
             ->addColumn('pv', function ($row) use ($user_name) {
+                // แถว PV ของออเดอร์ SalePage: แสดง PV เต็มของออเดอร์ (ในแถวเก็บครึ่งเดียวไว้ให้รอบคืนคำนวณบาลานซ์) และไม่ใช่การตัด PV
+                if ($row->code_order && strpos((string) $row->code_order, 'SP') === 0) {
+                    $sp = DB::table('db_orders')->where('code_order', $row->code_order)->where('order_source', 'salepage')->value('pv_total');
+                    if ($sp !== null) {
+                        return '<span class="text-success">+' . number_format($sp) . '</span>'
+                            . '<div class="small text-muted">SalePage · คิดบาลานซ์ ' . number_format($row->pv) . '</div>';
+                    }
+                }
                 if ($row->customer_username == $user_name) {
                     if ($row->type == 5 || $row->type == 6) {
                         $html = number_format($row->pv);
@@ -3585,7 +3593,7 @@ private function setupJangPvUpline(
             })
 
 
-            ->rawColumns(['status_active', 'view', 'action', 'code_order'])
+            ->rawColumns(['status_active', 'view', 'action', 'code_order', 'pv'])
             ->make(true);
     }
 

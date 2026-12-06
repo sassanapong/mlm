@@ -7,8 +7,9 @@
     $order = $orders_detail[0];
     $address = count($order->address) > 0 ? $order->address[0] : null;
     $isPaySo = ($order->payment_gateway ?? null) === 'payso' || ($order->pay_type ?? null) === 'payso';
-    $paymentName = $isPaySo ? 'ชำระผ่าน Payment' : 'หักเงิน eWallet';
-    $paymentIcon = $isPaySo ? 'fas fa-credit-card' : 'fas fa-wallet';
+    $isSlip = ($order->order_source ?? null) === 'salepage' && ($order->pay_type ?? null) === 'transfer';
+    $paymentName = $isPaySo ? 'ชำระผ่าน Payment' : ($isSlip ? 'โอนเงิน (แนบสลิป)' : 'หักเงิน eWallet');
+    $paymentIcon = $isPaySo ? 'fas fa-credit-card' : ($isSlip ? 'fas fa-money-check-alt' : 'fas fa-wallet');
     $paymentStatus = $isPaySo ? ($order->gateway_status ?: 'pending') : ($order->order_status_id_fk == 5 ? 'paid' : 'pending');
     $paymentStatusText = in_array(strtolower((string) $paymentStatus), ['cp', 'ps', 'paid', 'success', 'complete', 'completed'], true)
         ? 'ชำระสำเร็จ'
@@ -16,7 +17,8 @@
     $paymentStatusClass = $paymentStatusText === 'ชำระสำเร็จ' ? 'success' : 'warning';
     $paymentRef = $isPaySo ? ($order->gateway_transaction_id ?: $order->payso_refno) : $order->code_order;
     $paidAt = $order->paid_at ?: $order->approve_date;
-    $typeOrder = $order->type_order === 'pv' ? 'สะสมส่วนตัว' : ($order->type_order === 'hold' ? 'Hold PV' : '-');
+    $isSp = ($order->order_source ?? null) === 'salepage';
+    $typeOrder = $isSp ? 'SalePage' : ($order->type_order === 'pv' ? 'สะสมส่วนตัว' : ($order->type_order === 'hold' ? 'Hold PV' : '-'));
 @endphp
 
 <style>
@@ -163,7 +165,7 @@
                     <h3 class="mb-2 fw-bold text-break">{{ $order->code_order }}</h3>
                     <div class="d-flex flex-wrap gap-2">
                         <span class="badge rounded-pill bg-{{ $order->css_class }} px-3 py-2">{{ $order->detail }}</span>
-                        <span class="badge rounded-pill bg-light text-dark border px-3 py-2">{{ $typeOrder }}</span>
+                        <span class="badge rounded-pill {{ $isSp ? 'text-white' : 'bg-light text-dark border' }} px-3 py-2" @if($isSp) style="background:#6b3fa0" @endif>{{ $typeOrder }}</span>
                         <span class="badge rounded-pill bg-{{ $paymentStatusClass }} bg-opacity-20 text-{{ $paymentStatusClass }} px-3 py-2">{{ $paymentStatusText }}</span>
                     </div>
                 </div>
@@ -188,6 +190,20 @@
 
         <div class="row g-3">
             <div class="col-lg-8">
+                @if ($isSp && !empty($order->sp))
+                    <section class="detail-panel p-3 p-md-4 mb-3" style="border-left:4px solid #6b3fa0">
+                        <h5 class="mb-3 fw-bold"><i class="fas fa-store me-2 text-p1"></i>ออเดอร์จาก SalePage</h5>
+                        <div class="summary-line"><span>หน้าขาย</span><strong class="text-end">{{ $order->sp->page }}</strong></div>
+                        <div class="summary-line"><span>เซตโปรโมชัน</span><strong class="text-end">{{ $order->sp->offer }}</strong></div>
+                        <div class="summary-line"><span>ผู้ซื้อ</span><strong class="text-end">{{ $order->name }} (ผู้ซื้อทั่วไป ไม่ใช่สมาชิก)</strong></div>
+                        <div class="summary-line"><span>ผู้แชร์ (แม่ทีม)</span><strong class="text-end">{{ $order->ref_user_name }}</strong></div>
+                        @if ($order->sp->ref_by_phone)
+                            <div class="summary-line"><span>ที่มาของลูกค้า</span><strong class="text-end">ลูกค้าเดิม (ตามเบอร์โทร) แม้เข้าจากลิงก์ {{ $order->sp->link_ref ?: 'อื่น' }}</strong></div>
+                        @endif
+                        <div class="small text-muted mt-2">PV ของออเดอร์นี้ใช้คำนวณโบนัสเท่านั้น ไม่ถูกบวกเป็น PV สะสมของคุณ</div>
+                    </section>
+                @endif
+
                 <section class="detail-panel p-3 p-md-4 mb-3">
                     <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
                         <h5 class="mb-0 fw-bold"><i class="fas fa-box-open me-2 text-p1"></i>รายการสินค้า</h5>
@@ -196,10 +212,10 @@
 
                     @foreach ($order->product_detail as $value)
                         <div class="product-row">
-                            <img src="{{ asset($value->img_url . '' . $value->product_img) }}" class="product-image" alt="{{ $value->product_name }}">
+                            <img src="{{ !empty($value->sp_image) ? asset(ltrim($value->sp_image, '/')) : asset($value->img_url . '' . $value->product_img) }}" class="product-image" alt="{{ $value->product_name }}">
                             <div class="min-w-0">
                                 <h6 class="mb-1 fw-bold text-break">{{ $value->product_name }}</h6>
-                                <p class="mb-2 small text-muted text-break">{{ $value->title }}</p>
+                                <p class="mb-2 small text-muted text-break">{{ !empty($value->sp_offer) ? 'เซต: ' . $value->sp_offer : $value->title }}</p>
                                 <div class="d-flex flex-wrap gap-2">
                                     <span class="badge rounded-pill bg-light text-dark border">x {{ number_format($value->amt) }}</span>
                                     <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary">{{ number_format($value->pv, 2) }} PV</span>
@@ -250,7 +266,7 @@
                     </div>
                     <div class="summary-line">
                         <span>ประเภทจัดส่ง</span>
-                        <strong class="text-end">{{ $order->shipping_cost_name ?: '-' }}</strong>
+                        <strong class="text-end">{{ $order->shipping_cost_name ?: ($isSp ? (($order->sp->ship_mode ?? '') === 'free' ? 'ส่งฟรี' : 'ค่าส่งเหมา') : '-') }}</strong>
                     </div>
                     {{-- <div class="summary-line">
                         <span>ส่วนลด {{ $order->position }} {{ number_format($order->bonus_percent, 2) }}%</span>

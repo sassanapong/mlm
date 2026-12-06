@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * โบนัสฟาสสตาร์ทของออเดอร์ SalePage — จ่ายทันทีที่ออเดอร์ชำระแล้ว/อนุมัติสลิป
  *  - ชั้น 1 = แม่ทีม (ref_user_name ของออเดอร์) แล้วไล่ขึ้นสายแนะนำชั้น 2-5
+ *  - ผู้รับที่ Not Active (expire_date ว่าง/หมดอายุ) ได้ 0 และไม่เลื่อนชั้นให้คนอื่น
  *  - ฐานคำนวณ = pv_total ของออเดอร์, อัตราตามชั้น/ตำแหน่งผู้รับ (PositionService::referralBonusRate)
  *  - หักภาษี 3% เหมือนฟาสสตาร์ทเดิม, เข้า e-Wallet (type 10) และบันทึก report_bonus_register
  *  - จ่ายซ้ำไม่ได้: เช็คจาก report_bonus_register.code_order
@@ -20,6 +21,52 @@ use Illuminate\Support\Facades\Log;
 class SalePageBonusService
 {
     const MAX_LEVEL = 5;
+
+    // สัดส่วน PV ของ SalePage ที่เข้าโบนัสบาลานซ์รอบคืน (คิด PV / 2)
+    const BALANCE_PV_RATIO = 0.5;
+
+    /**
+     * บันทึก PV ลง jang_pv เพื่อให้รอบคืน (โบนัสบาลานซ์/ขาซ้าย-ขวา) หยิบไปคำนวณต่อ
+     *  - type 3 + status Success เหมือน PV โปร $ ของ Fast Start เดิม, ผู้รับ PV = แม่ทีม
+     *  - pv = pv_total x BALANCE_PV_RATIO
+     *  - เป็นแค่แถวสำหรับรันโบนัส: ไม่แตะ customers.pv / pv_upgrad / ตำแหน่ง (ไม่สะสม ไม่ถูกใช้)
+     *  - ซ้ำไม่ได้: เช็คจาก code_order
+     */
+    public static function recordBalancePv($order): array
+    {
+        $ref = trim((string) $order->ref_user_name);
+        $pv = round((float) $order->pv_total * self::BALANCE_PV_RATIO, 2);
+        if ($ref === '' || $pv <= 0) {
+            return ['status' => 'skip', 'message' => 'ไม่มีแม่ทีมหรือไม่มี PV'];
+        }
+        if (DB::table('jang_pv')->where('code_order', $order->code_order)->exists()) {
+            return ['status' => 'skip', 'message' => 'บันทึก PV ออเดอร์นี้แล้ว'];
+        }
+
+        $leader = DB::table('customers')->select('qualification_id', 'pv')->where('user_name', $ref)->first();
+        if (!$leader) {
+            return ['status' => 'skip', 'message' => 'ไม่พบแม่ทีม'];
+        }
+
+        DB::table('jang_pv')->insert([
+            'code' => RunCodeController::db_code_pv(),
+            'code_order' => $order->code_order,
+            'customer_username' => $ref,
+            'to_customer_username' => $ref,
+            'position' => $leader->qualification_id ?: 'MC',
+            'pv_old' => $leader->pv,
+            'pv' => $pv,
+            'pv_balance' => $leader->pv, // ไม่เปลี่ยนค่า PV สะสมของแม่ทีม
+            'wallet' => $order->total_price,
+            'type' => 3,
+            'status' => 'Success',
+            'note_orther' => 'SalePage ' . $order->code_order . ' (PV ' . $order->pv_total . ' / 2) สำหรับคำนวณโบนัสเท่านั้น ไม่สะสม',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return ['status' => 'success', 'pv' => $pv];
+    }
 
     public static function payFastStart($order): array
     {
@@ -41,7 +88,7 @@ class SalePageBonusService
         $guard = 0;
         while (count($chain) < self::MAX_LEVEL && $username && $guard++ < 100) {
             $c = DB::table('customers')
-                ->select('user_name', 'name', 'last_name', 'introduce_id', 'qualification_id')
+                ->select('user_name', 'name', 'last_name', 'introduce_id', 'qualification_id', 'expire_date')
                 ->where('user_name', $username)
                 ->first();
             if (!$c) {
@@ -67,6 +114,11 @@ class SalePageBonusService
                 $level = $i + 1;
                 $q = ($c->qualification_id === null || $c->qualification_id === '' || $c->qualification_id === '-') ? 'MC' : $c->qualification_id;
                 $rate = PositionService::referralBonusRate($level, $q);
+                // Active ทั่วไป (expire_date) หมดอายุ/ไม่มี = Not Active ไม่ได้รับโบนัส (ไม่เลื่อนให้คนอื่น)
+                $active = !empty($c->expire_date) && strtotime($c->expire_date) >= strtotime(date('Y-m-d'));
+                if (!$active) {
+                    $rate = 0;
+                }
                 $full = round($pv * $rate / 100, 3);
                 $tax = round($full * 3 / 100, 3);
                 $net = round($full - $tax, 3);
@@ -90,6 +142,7 @@ class SalePageBonusService
                     'bonus' => $net,
                     'type' => 'jangpv',
                     'status' => 'success',
+                    'remark_transfer' => $active ? '' : 'Not Active',
                     'date_active' => date('Y-m-d'),
                 ]);
 
