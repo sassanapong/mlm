@@ -1487,8 +1487,8 @@ class ConfirmCartController extends Controller
                 //$rs = Report_bonus_register::insert($report_bonus_register);
             } else {
                 while ($x = 'start') {
-                    // ข้ามผู้ไม่มีชื่อ หรือสถานะ cancel (ไม่นับเป็นชั้น เดินขึ้นต่อ)
-                    if (empty($run_data_user->name) || $run_data_user->status_customer == 'cancel') {
+                    // ข้ามผู้ไม่มีชื่อ / สถานะ cancel / ตำแหน่ง MC (ไม่นับเป็นชั้น เดินขึ้นต่อ)
+                    if (empty($run_data_user->name) || $run_data_user->status_customer == 'cancel' || \App\Support\PositionService::normalize($run_data_user->qualification_id) == 'MC') {
 
                         $customer_username = $run_data_user->introduce_id;
 
@@ -1916,8 +1916,8 @@ class ConfirmCartController extends Controller
             } else {
 
                 while ($x = 'start') {
-                    // ข้ามผู้ไม่มีชื่อ หรือสถานะ cancel (ไม่นับเป็นชั้น เดินขึ้นต่อ)
-                    if (empty($run_data_user->name) || $run_data_user->status_customer == 'cancel') {
+                    // ข้ามผู้ไม่มีชื่อ / สถานะ cancel / ตำแหน่ง MC (ไม่นับเป็นชั้น เดินขึ้นต่อ)
+                    if (empty($run_data_user->name) || $run_data_user->status_customer == 'cancel' || \App\Support\PositionService::normalize($run_data_user->qualification_id) == 'MC') {
 
                         $customer_username = $run_data_user->introduce_id;
 

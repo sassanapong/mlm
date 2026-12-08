@@ -298,7 +298,6 @@
         <ol>
             <li><b>เพดานรวมรายวันปิดอยู่</b> (PV × 1.65) และโค้ดปรับสัดส่วนเมื่อเกินเพดานจึงไม่ทำงาน</li>
             <li><b>วันหมดอายุไม่สม่ำเสมอ:</b> Balance ไม่เช็ค · Matching เช็คสิทธิ์รับโบนัส (expire_date_bonus) · Fast Start 5 ชั้นไม่เช็ค · STAR ReCash เช็ค</li>
-            <li><b>ผู้รับ Fast Start ต่างกันตามเส้นทาง</b> (การนับ/ข้าม MC ไม่เหมือนกัน; คนไม่มีชื่อและสถานะ cancel ถูกข้ามเหมือนกันทุกเส้นทางแล้ว)</li>
             <li><b>ตารางอัตรา Fast Start ซ้ำหลายที่</b> (JPController, PositionService, RegisterUrlController, PublicRegisterService, BonusActiveController) แก้ที่เดียวไม่พอ</li>
             <li>ซื้อโปร / ใช้สิทธิ์โปร ไม่จ่าย STAR ReCash (แจง/สมัครจ่าย)</li>
             <li>โบนัสยืนยันสิทธิ์ไม่เพิ่ม bonus_total</li>

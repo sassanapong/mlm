@@ -1474,13 +1474,17 @@ private function findJangPvBonusUser($username)
         |--------------------------------------------------------------------------
         */
 
-        if (!empty($user->name) && $user->status_customer !== 'cancel') {
+        if (
+            !empty($user->name)
+            && $user->status_customer !== 'cancel'
+            && \App\Support\PositionService::normalize($user->qualification_id) !== 'MC'
+        ) {
             return $user;
         }
 
         /*
         |--------------------------------------------------------------------------
-        | ไม่มีชื่อ หรือ cancel -> ขึ้นไป Introduce ต่อ (ไม่นับเป็นชั้น)
+        | ไม่มีชื่อ / cancel / MC -> ขึ้นไป Introduce ต่อ (ไม่นับเป็นชั้น)
         |--------------------------------------------------------------------------
         */
 
