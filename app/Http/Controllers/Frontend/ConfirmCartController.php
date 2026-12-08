@@ -1477,7 +1477,7 @@ class ConfirmCartController extends Controller
         for ($i = 1; $i <= 5; $i++) {
             $x = 'start';
             $run_data_user =  DB::table('customers')
-                ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date')
+                ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date', 'customers.status_customer')
                 // ->leftjoin('dataset_qualification', 'dataset_qualification.code', '=','customers.qualification_id')
                 ->where('user_name', '=', $customer_username)
                 ->first();
@@ -1487,15 +1487,22 @@ class ConfirmCartController extends Controller
                 //$rs = Report_bonus_register::insert($report_bonus_register);
             } else {
                 while ($x = 'start') {
-                    if (empty($run_data_user->name)) {
+                    // ข้ามผู้ไม่มีชื่อ หรือสถานะ cancel (ไม่นับเป็นชั้น เดินขึ้นต่อ)
+                    if (empty($run_data_user->name) || $run_data_user->status_customer == 'cancel') {
 
                         $customer_username = $run_data_user->introduce_id;
 
                         $run_data_user =  DB::table('customers')
-                            ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date')
+                            ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date', 'customers.status_customer')
                             // ->leftjoin('dataset_qualification', 'dataset_qualification.code', '=','customers.qualification_id')
                             ->where('user_name', '=', $customer_username)
                             ->first();
+
+                        // สุดสายแล้ว ไม่มี upline ต่อ ออกจากลูปกันวนไม่รู้จบ
+                        if (empty($run_data_user)) {
+                            $x = 'stop';
+                            break;
+                        }
                     } else {
 
                         if ($run_data_user->qualification_id == '' || $run_data_user->qualification_id == null || $run_data_user->qualification_id == '-') {
@@ -1894,7 +1901,7 @@ class ConfirmCartController extends Controller
         for ($i = 1; $i <= 5; $i++) {
             $x = 'start';
             $run_data_user =  DB::table('customers')
-                ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date')
+                ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date', 'customers.status_customer')
                 // ->leftjoin('dataset_qualification', 'dataset_qualification.code', '=','customers.qualification_id')
                 ->where('user_name', '=', $customer_username)
                 ->first();
@@ -1909,15 +1916,22 @@ class ConfirmCartController extends Controller
             } else {
 
                 while ($x = 'start') {
-                    if (empty($run_data_user->name)) {
+                    // ข้ามผู้ไม่มีชื่อ หรือสถานะ cancel (ไม่นับเป็นชั้น เดินขึ้นต่อ)
+                    if (empty($run_data_user->name) || $run_data_user->status_customer == 'cancel') {
 
                         $customer_username = $run_data_user->introduce_id;
 
                         $run_data_user =  DB::table('customers')
-                            ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date')
+                            ->select('customers.name', 'customers.last_name', 'customers.user_name', 'customers.introduce_id', 'customers.qualification_id', 'customers.expire_date', 'customers.status_customer')
                             // ->leftjoin('dataset_qualification', 'dataset_qualification.code', '=','customers.qualification_id')
                             ->where('user_name', '=', $customer_username)
                             ->first();
+
+                        // สุดสายแล้ว ไม่มี upline ต่อ ออกจากลูปกันวนไม่รู้จบ
+                        if (empty($run_data_user)) {
+                            $x = 'stop';
+                            break;
+                        }
                     } else {
 
                         if ($run_data_user->qualification_id == '' || $run_data_user->qualification_id == null || $run_data_user->qualification_id == '-') {

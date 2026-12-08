@@ -47,21 +47,20 @@
     <div class="intro-y box p-5 mt-5">
         <div class="bs-title" style="font-size:18px;">สรุปโบนัสและเงื่อนไขการจ่าย</div>
         <div class="bs-sub mt-1">
-            สรุปจากโค้ดระบบ ณ วันที่ {{ $asOf }} (อ่านอย่างเดียว) ตารางอัตรา Fast Start และเพดาน Balance ดึงจากระบบจริง
-            ส่วนที่เหลือเป็นข้อความสรุป ถ้าแก้กติกาโบนัสต้องกลับมาปรับหน้านี้ด้วย
+            สรุปจากโค้ดระบบ ณ วันที่ {{ $asOf }}
         </div>
 
         <div class="bs-scroll mt-4">
             <table class="bs-tbl bs-sum" style="width:100%;">
                 <thead>
-                    <tr><th>#</th><th>โบนัส</th><th>สถานะ</th><th>จ่ายเมื่อไร</th><th>อัตราโดยย่อ</th><th>ประเภท eWallet</th></tr>
+                    <tr><th>#</th><th>โบนัส</th><th>สถานะ</th><th>จ่ายเมื่อไร</th><th>อัตราโดยย่อ</th><th>ชื่อรายการใน eWallet</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td>1</td><td>ขยายธุรกิจ (Fast Start)</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ทันที</td><td>5 ชั้น ตามตำแหน่งผู้รับ (ดูตาราง)</td><td>10</td></tr>
-                    <tr><td>2</td><td>STAR ReCash</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ทันที</td><td>ส่วนต่าง 120% − % ชั้น 1</td><td>16</td></tr>
-                    <tr><td>3</td><td>ยืนยันสิทธิ์ (บริหาร team สายชั้น)</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ทันที</td><td>5 ชั้น ตารางเดียวกับข้อ 1</td><td>8</td></tr>
-                    <tr><td>4</td><td>Balance ซ้าย/ขวา (W/S)</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>รอบรายวัน</td><td>50% ของ PV ขาอ่อน</td><td>12</td></tr>
-                    <tr><td>5</td><td>Matching</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>รอบรายวัน</td><td>15 / 10 / 10 / 5 / 5 %</td><td>13</td></tr>
+                    <tr><td>1</td><td>ขยายธุรกิจ (Fast Start)</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ทันที</td><td>5 ชั้น ตามตำแหน่งผู้รับ (ดูตาราง)</td><td>โบนัสขยายธุรกิจ</td></tr>
+                    <tr><td>2</td><td>STAR ReCash</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ทันที</td><td>ส่วนต่าง 120% − % ชั้น 1</td><td>โบนัส STAR ReCash</td></tr>
+                    <tr><td>3</td><td>ยืนยันสิทธิ์ (บริหาร team สายชั้น)</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ทันที</td><td>5 ชั้น ตารางเดียวกับข้อ 1</td><td>โบนัสบริหารทีม</td></tr>
+                    <tr><td>4</td><td>Balance ซ้าย/ขวา (W/S)</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>รอบรายวัน</td><td>50% ของ PV ขาอ่อน</td><td>โบนัสบาลานซ์ W/S</td></tr>
+                    <tr><td>5</td><td>Matching</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>รอบรายวัน</td><td>15 / 10 / 10 / 5 / 5 %</td><td>โบนัส MATCHING</td></tr>
                     <tr><td>6</td><td>โปรอัพ STAR</td><td><span class="bs-tag bs-on">ใช้อยู่</span></td><td>ซื้อ / ใช้สิทธิ์</td><td>ตัวกระตุ้นข้อ 1 (ไม่ใช่โบนัสแยก)</td><td>–</td></tr>
                 </tbody>
             </table>
@@ -121,12 +120,8 @@
             <h4>ตำแหน่งและการต่ออายุที่มากับการแจง</h4>
             <ul>
                 <li>บันไดตำแหน่งตาม pv_upgrad สะสม: MC 0 / MB 20 / MO 270 / VIP 900 / VVIP 2,700 (ไม่ลดตำแหน่ง)</li>
-                <li>ต่ออายุครั้งละ 33 วัน: PV น้อยกว่า 20 ไม่ต่อ · 20 ถึงน้อยกว่า 270 ต่อ expire_date · 270 ขึ้นไป ต่อ expire_date, expire_date_bonus, expire_date_bonus_balance</li>
+                <li>ต่ออายุครั้งละ 33 วัน: PV น้อยกว่า 20 ไม่ต่อ · 20 ถึงน้อยกว่า 270 ต่ออายุสมาชิก (expire_date) · 270 ขึ้นไป ต่ออายุสมาชิก (expire_date), สิทธิ์รับโบนัส (expire_date_bonus) และสิทธิ์ Balance (expire_date_bonus_balance)</li>
             </ul>
-            <div class="bs-warn">
-                <b>ข้อสังเกต:</b> เส้นทางต่างกันเดินสายไม่เหมือนกัน — แจง/ซื้อโปร นับ MC เป็น 1 ชั้น (ได้ 0%) แต่สมัครลิงก์, /join และยืนยันสิทธิ์ข้าม MC ไปเลย
-                ผู้รับจึงต่างกันในสถานการณ์เดียวกัน · ตารางอัตรานี้มีสำเนาในโค้ด 4–5 ที่ (แก้ที่เดียวไม่พอ)
-            </div>
         </div>
     </details>
 
@@ -142,7 +137,7 @@
             <ul>
                 <li>เมื่อผู้รับชั้น 1 เป็น MB / MO / VIP (ได้ 50 / 70 / 90%) ส่วนที่ขาดถึง 120% จะวิ่งขึ้นสายไปให้ผู้อื่น</li>
                 <li>ส่วนต่าง = 120 − %ชั้น 1 ของ PV รายการนั้น (ถ้าชั้น 1 ได้ 120% หรือ 0% จะไม่มีส่วนต่าง)</li>
-                <li>ผู้รับ = <b>คนแรก</b>ที่เดินขึ้นสายผู้แนะนำแล้วเจอตำแหน่ง STAR ขึ้นไป (STAR, MDK STAR, MG, ME, MR, MD ฯลฯ), ไม่ cancel และ expire_date_bonus ยังไม่หมด</li>
+                <li>ผู้รับ = <b>คนแรก</b>ที่เดินขึ้นสายผู้แนะนำแล้วเจอตำแหน่ง STAR ขึ้นไป (STAR, MDK STAR, MG, ME, MR, MD ฯลฯ), ไม่ cancel และสิทธิ์รับโบนัส (expire_date_bonus) ยังไม่หมด</li>
                 <li>ถ้าไม่มีใครเข้าเงื่อนไข บันทึกสถานะ notfound และไม่จ่าย</li>
             </ul>
             <h4>ถูกเรียกจาก</h4>
@@ -167,7 +162,7 @@
                 <li>ทริกเกอร์: สมาชิกกดแจงยืนยันสิทธิ์/รักษาสภาพ แพ็กเกจ PV 27 / 90 / 130 (หน้าสมาชิกเปิดเฉพาะ 27 และ 130)</li>
                 <li>ผู้รับ: 5 ชั้นตามสายผู้แนะนำ ข้ามคนไม่มีชื่อ / MC / cancel (ไม่นับเป็นชั้น) ไม่ตรวจวันหมดอายุ</li>
                 <li>อัตรา: ตารางเดียวกับโบนัสข้อ 1 ฐานคำนวณ = PV ของแพ็กเกจ</li>
-                <li>ผลต่อสมาชิก: 27 ต่อ expire_date 33 วัน · 90 ต่อ expire_date + expire_date_bonus_balance · 130 ต่อทั้ง 3 วัน</li>
+                <li>ผลต่อสมาชิก: 27 ต่ออายุสมาชิก (expire_date) 33 วัน · 90 ต่ออายุสมาชิก (expire_date) + สิทธิ์ Balance (expire_date_bonus_balance) · 130 ต่อทั้ง 3 รายการ</li>
                 <li>หักภาษี 3% · เพิ่ม ewallet และ ewallet_use</li>
             </ul>
             <div class="bs-warn"><b>ข้อสังเกต:</b> ข้อนี้ไม่เพิ่ม bonus_total (ต่างจากโบนัสข้อ 1 และ STAR ReCash)</div>
@@ -224,28 +219,30 @@
             <ul>
                 <li>ฐานคำนวณ = ยอด Balance (ก่อนหักภาษี) ของลูกสายที่ได้ Balance ในวันนั้น</li>
                 <li>เดินขึ้นตามสายผู้แนะนำ (introduce_id) 5 ชั้น เริ่มจากผู้แนะนำของคนที่ได้ Balance</li>
-                <li>ผู้รับต้อง expire_date_bonus ยังไม่หมดอายุ</li>
+                <li>ผู้รับต้องมีสิทธิ์รับโบนัส (expire_date_bonus) ยังไม่หมดอายุ</li>
             </ul>
             <div class="bs-scroll">
                 <table class="bs-tbl">
-                    <thead><tr><th>ชั้น</th><th>อัตรา</th><th class="l">ตำแหน่งที่ถูกข้าม (ไม่นับเป็นชั้น)</th></tr></thead>
+                    <thead><tr><th>ชั้น</th><th>อัตรา</th><th class="l">ตำแหน่งที่ได้รับ</th><th class="l">ตำแหน่งที่ไม่ได้รับ (ถูกข้าม)</th></tr></thead>
                     <tbody>
-                        <tr><td>1</td><td>15%</td><td class="l">MC, MB</td></tr>
-                        <tr><td>2</td><td>10%</td><td class="l">MC, MB, MO (VIP ได้รับ)</td></tr>
-                        <tr><td>3</td><td>10%</td><td class="l">MC, MB, MO, VIP</td></tr>
-                        <tr><td>4</td><td>5%</td><td class="l">MC, MB, MO, VIP</td></tr>
-                        <tr><td>5</td><td>5%</td><td class="l">MC, MB, MO, VIP</td></tr>
+                        <tr><td>1</td><td>15%</td><td class="l">MO, VIP, VVIP ขึ้นไป</td><td class="l">MC, MB</td></tr>
+                        <tr><td>2</td><td>10%</td><td class="l">VIP, VVIP ขึ้นไป</td><td class="l">MC, MB, MO</td></tr>
+                        <tr><td>3</td><td>10%</td><td class="l">VVIP ขึ้นไป</td><td class="l">MC, MB, MO, VIP</td></tr>
+                        <tr><td>4</td><td>5%</td><td class="l">VVIP ขึ้นไป</td><td class="l">MC, MB, MO, VIP</td></tr>
+                        <tr><td>5</td><td>5%</td><td class="l">VVIP ขึ้นไป</td><td class="l">MC, MB, MO, VIP</td></tr>
                     </tbody>
                 </table>
+            </div>
+            <div class="bs-note">
+                ตำแหน่งที่ถูกข้าม = ไม่จ่ายให้ และไม่นับเป็นชั้น ระบบเดินขึ้นไปหาคนถัดไปมารับชั้นเดิมแทน
+                (ทุกชั้นข้ามคนที่สิทธิ์รับโบนัส (expire_date_bonus) หมดอายุด้วย)
             </div>
             <ul>
                 <li>หักภาษี 3% ของยอดแต่ละชั้น · จ่ายรวมต่อคนต่อวัน (ครั้งละ 500 ราย) เข้า eWallet type 13</li>
                 <li>ไม่มีเพดานเพิ่มเติม (เพดานอยู่ที่ฐาน Balance ที่ถูกจำกัดแล้ว)</li>
             </ul>
-            <div class="bs-note">อัตรา Matching ฝังอยู่ในโค้ด (FC2024/RunPerDay_pv_ab03Controller) หน้านี้พิมพ์ตัวเลขไว้เอง ถ้าแก้อัตราในโค้ดต้องแก้ตารางนี้ด้วย</div>
             <div class="bs-warn">
-                <b>ข้อสังเกต:</b> Balance ไม่เช็ควันหมดอายุ แต่ Matching เช็ค expire_date_bonus — คนที่หมดอายุจะได้ Balance แต่ไม่ได้ Matching ·
-                Balance จ่ายให้ MO/VIP แต่ Matching ข้าม MO/VIP ในบางชั้น
+                <b>ข้อสังเกต:</b> Balance ไม่เช็ควันหมดอายุ แต่ Matching เช็คสิทธิ์รับโบนัส (expire_date_bonus) — คนที่หมดอายุจะได้ Balance แต่ไม่ได้ Matching
             </div>
         </div>
     </details>
@@ -276,58 +273,20 @@
         </div>
     </details>
 
-    {{-- ====================== โฟลรายวัน ====================== --}}
-    <div class="mt-5 mb-2 bs-title">โฟลการจ่ายรายวัน (Balance และ Matching)</div>
-    <div class="intro-y box p-5">
-        <ul>
-            <li>ไม่มี scheduler ในโปรเจกต์ ต้องมีตัวยิง URL ภายนอก <code>RunbonusPerday2024</code></li>
-            <li>ยิงได้เฉพาะ <b>00:00–06:00</b> · คำนวณของ "เมื่อวาน" (หรือส่ง date_run เอง)</li>
-            <li>ยิง 1 ครั้งทำ 1 step ต้องยิงซ้ำจนครบ step 9 · ถ้ารายการค้าง (pending) จะรัน step เดิมซ้ำ</li>
-            <li>ผลของแต่ละ step บันทึกที่ตาราง <code>log_run_bonus_2024</code></li>
-        </ul>
-        <div class="bs-scroll">
-            <table class="bs-tbl mt-3" style="width:100%;">
-                <thead><tr><th>Step</th><th class="l">ทำอะไร</th><th class="l">หมายเหตุ</th></tr></thead>
-                <tbody>
-                    <tr><td>1</td><td class="l">ล้างข้อมูลของวันนั้น (log_pv_per_day, report ฯลฯ) และรีเซ็ตสถานะ jang_pv</td><td class="l">ตรวจ code ซ้ำก่อน</td></tr>
-                    <tr><td>2</td><td class="l">ดัน PV จาก jang_pv ขึ้นสาย upline</td><td class="l">ครั้งละ 200 รหัส</td></tr>
-                    <tr><td>3</td><td class="l">สรุป PV ซ้าย/ขวา (A/B) ของแต่ละคน</td><td class="l">ไม่พบความเคลื่อนไหว = fail</td></tr>
-                    <tr><td>4</td><td class="l">คำนวณ Balance (จับคู่ขาอ่อน 50%)</td><td class="l">สร้างแถวรอจ่าย</td></tr>
-                    <tr><td>5</td><td class="l">ผ่านทันที (ว่าง)</td><td class="l">โค้ด Matching เดิมย้ายไป step 8</td></tr>
-                    <tr><td>6</td><td class="l">เช็คเพดานรวมรายวัน (PV × 1.65)</td><td class="l">บันทึกค่าไว้ดู แต่ <b>บังคับผ่านเสมอ</b> (ปิดตามคำสั่ง)</td></tr>
-                    <tr><td>7</td><td class="l"><b>จ่าย Balance</b> เข้า eWallet type 12</td><td class="l">ครั้งละ 50 ราย · กันจ่ายซ้ำ</td></tr>
-                    <tr><td>8</td><td class="l">คำนวณ Matching 5 ชั้น</td><td class="l">—</td></tr>
-                    <tr><td>9</td><td class="l"><b>จ่าย Matching</b> เข้า eWallet type 13</td><td class="l">ครั้งละ 500 ราย · กันจ่ายซ้ำ</td></tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="bs-note">
-            PV ในตาราง jang_pv ถูกจัดเข้ารอบตามวันที่ created_at ซึ่งในฐานข้อมูลเก็บเป็นเวลา UTC (เวลาไทย − 7 ชั่วโมง)
-            ควรระวังเรื่องวันที่เมื่อตรวจรายการที่เกิดช่วงเช้ามืดเวลาไทย
-        </div>
-    </div>
-
     {{-- ====================== ที่ปิดอยู่ ====================== --}}
     <div class="mt-5 mb-2 bs-title">โบนัสที่ปิดอยู่ / ไม่แน่ใจ</div>
     <div class="intro-y box p-5">
         <div class="bs-scroll">
             <table class="bs-tbl bs-sum" style="width:100%;">
-                <thead><tr><th>โบนัส</th><th>สถานะ</th><th>หลักฐานจากโค้ด</th></tr></thead>
+                <thead><tr><th>โบนัส</th><th>สถานะ</th></tr></thead>
                 <tbody>
-                    <tr><td>All Sale (รายเดือน)</td><td><span class="bs-tag bs-off">ปิด</span></td>
-                        <td>ชุดคำนวณมี dd() ขวางทั้ง step · เมนูหน้าบ้าน/หลังบ้านถูกคอมเมนต์ · ช่วงวันที่ฝังเป็น ส.ค. 2026 · ยังมี route เรียกมือ</td></tr>
-                    <tr><td>Uni 24 ชั้น (4% ต่อชั้น)</td><td><span class="bs-tag bs-off">ปิดการจ่าย</span></td>
-                        <td>step/route ที่จ่ายถูกคอมเมนต์ · เมนูหน้าบ้านปิด · <u>รายงานหลังบ้านยังเปิด</u> (ดูข้อมูลย้อนหลัง)</td></tr>
-                    <tr><td>ลิขสิทธิ์ / ลิขสิทธิ์ 10 ชั้น</td><td><span class="bs-tag bs-off">ปิด</span></td>
-                        <td>ตัวเรียกถูกคอมเมนต์ · เมนูหลังบ้านปิด</td></tr>
-                    <tr><td>ส่วนลดตอนซื้อ + Easy Cashback ส่วนต่าง</td><td><span class="bs-tag bs-off">ปิด</span></td>
-                        <td>ตั้ง discount = 0 และ status_es = 0 ตายตัว · รายงานหลังบ้านยังดูข้อมูลเก่าได้</td></tr>
-                    <tr><td>Cashback แจง PV (4 ชั้น 10/5/5/5%)</td><td><span class="bs-tag bs-unk">ไม่แน่ใจ</span></td>
-                        <td>ตัวเลือกในหน้าแจงถูกคอมเมนต์ แต่ route ยังอยู่ ไม่รู้ว่ามีการยิงตรงหรือไม่</td></tr>
-                    <tr><td>ReCashBack รายรอบ</td><td><span class="bs-tag bs-unk">ไม่แน่ใจ</span></td>
-                        <td>เรียกมือเท่านั้น ช่วงวันที่ฝังเป็น ม.ค. 2026 · รายงานหลังบ้านยังมี</td></tr>
-                    <tr><td>API เก่า /api/payment_submit</td><td><span class="bs-tag bs-unk">ไม่แน่ใจ</span></td>
-                        <td>ยังมีสูตรส่วนลดและ Easy Cashback ในโค้ด ไม่พบตัวเรียกใน repo (ระบบภายนอกอาจยิงอยู่)</td></tr>
+                    <tr><td>All Sale (รายเดือน)</td><td><span class="bs-tag bs-off">ปิด</span></td></tr>
+                    <tr><td>Uni 24 ชั้น (4% ต่อชั้น)</td><td><span class="bs-tag bs-off">ปิดการจ่าย</span></td></tr>
+                    <tr><td>ลิขสิทธิ์ / ลิขสิทธิ์ 10 ชั้น</td><td><span class="bs-tag bs-off">ปิด</span></td></tr>
+                    <tr><td>ส่วนลดตอนซื้อ + Easy Cashback ส่วนต่าง</td><td><span class="bs-tag bs-off">ปิด</span></td></tr>
+                    <tr><td>Cashback แจง PV (4 ชั้น 10/5/5/5%)</td><td><span class="bs-tag bs-unk">ไม่แน่ใจ</span></td></tr>
+                    <tr><td>ReCashBack รายรอบ</td><td><span class="bs-tag bs-unk">ไม่แน่ใจ</span></td></tr>
+                    <tr><td>API เก่า /api/payment_submit</td><td><span class="bs-tag bs-unk">ไม่แน่ใจ</span></td></tr>
                 </tbody>
             </table>
         </div>
@@ -338,8 +297,8 @@
     <div class="intro-y box p-5 mb-5">
         <ol>
             <li><b>เพดานรวมรายวันปิดอยู่</b> (PV × 1.65) และโค้ดปรับสัดส่วนเมื่อเกินเพดานจึงไม่ทำงาน</li>
-            <li><b>วันหมดอายุไม่สม่ำเสมอ:</b> Balance ไม่เช็ค · Matching เช็ค expire_date_bonus · Fast Start 5 ชั้นไม่เช็ค · STAR ReCash เช็ค</li>
-            <li><b>ผู้รับ Fast Start ต่างกันตามเส้นทาง</b> (นับ/ข้าม MC และ cancel ไม่เหมือนกัน)</li>
+            <li><b>วันหมดอายุไม่สม่ำเสมอ:</b> Balance ไม่เช็ค · Matching เช็คสิทธิ์รับโบนัส (expire_date_bonus) · Fast Start 5 ชั้นไม่เช็ค · STAR ReCash เช็ค</li>
+            <li><b>ผู้รับ Fast Start ต่างกันตามเส้นทาง</b> (การนับ/ข้าม MC ไม่เหมือนกัน; คนไม่มีชื่อและสถานะ cancel ถูกข้ามเหมือนกันทุกเส้นทางแล้ว)</li>
             <li><b>ตารางอัตรา Fast Start ซ้ำหลายที่</b> (JPController, PositionService, RegisterUrlController, PublicRegisterService, BonusActiveController) แก้ที่เดียวไม่พอ</li>
             <li>ซื้อโปร / ใช้สิทธิ์โปร ไม่จ่าย STAR ReCash (แจง/สมัครจ่าย)</li>
             <li>โบนัสยืนยันสิทธิ์ไม่เพิ่ม bonus_total</li>
