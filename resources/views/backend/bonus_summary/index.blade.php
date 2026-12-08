@@ -38,6 +38,7 @@
     .bs-tbl td.l, .bs-tbl th.l { text-align: left; }
     .bs-tbl .z { color: #94a3b8; }
     .bs-note { background: #f8fafc; border-left: 3px solid #94a3b8; padding: 8px 12px; margin: 8px 0; font-size: 13px; }
+    .bs-dev { background: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-right: 6px; white-space: nowrap; }
     .bs-warn { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 8px 12px; margin: 6px 0; font-size: 13px; }
     .bs-sum th, .bs-sum td { text-align: left; }
     .bs-scroll { overflow-x: auto; }
@@ -294,14 +295,15 @@
 
     {{-- ====================== ข้อสังเกต ====================== --}}
     <div class="mt-5 mb-2 bs-title">ข้อสังเกตที่ควรรู้ (ความไม่สอดคล้องในโค้ด)</div>
+    <div class="mb-2" style="font-size:13px"><span class="bs-dev">แจ้ง Dev</span> = ข้อที่ควรแจ้งทีม Dev ให้ตรวจ/ยืนยันว่าตั้งใจหรือควรแก้ · ข้อที่ไม่มีป้าย = เป็นการตัดสินใจทางธุรกิจหรือข้อมูลอ้างอิง</div>
     <div class="intro-y box p-5 mb-5">
         <ol>
             <li><b>เพดานรวมรายวันปิดอยู่</b> (PV × 1.65) และโค้ดปรับสัดส่วนเมื่อเกินเพดานจึงไม่ทำงาน</li>
-            <li><b>วันหมดอายุไม่สม่ำเสมอ:</b> Balance ไม่เช็ค · Matching เช็คสิทธิ์รับโบนัส (expire_date_bonus) · Fast Start 5 ชั้นไม่เช็ค · STAR ReCash เช็ค</li>
-            <li><b>ตารางอัตรา Fast Start ซ้ำหลายที่</b> (JPController, PositionService, RegisterUrlController, PublicRegisterService, BonusActiveController) แก้ที่เดียวไม่พอ</li>
+            <li><span class="bs-dev">แจ้ง Dev</span> <b>วันหมดอายุไม่สม่ำเสมอ:</b> Balance ไม่เช็ค · Matching เช็คสิทธิ์รับโบนัส (expire_date_bonus) · Fast Start 5 ชั้นไม่เช็ค · STAR ReCash เช็ค</li>
+            <li><span class="bs-dev">แจ้ง Dev</span> <b>ตารางอัตรา Fast Start ซ้ำหลายที่</b> (JPController, PositionService, RegisterUrlController, PublicRegisterService, BonusActiveController) แก้ที่เดียวไม่พอ</li>
             <li>ซื้อโปร / ใช้สิทธิ์โปร ไม่จ่าย STAR ReCash (แจง/สมัครจ่าย)</li>
-            <li>โบนัสยืนยันสิทธิ์ไม่เพิ่ม bonus_total</li>
-            <li>ความหมาย jang_pv type 1, 2, 5, 6 ยังหาจุดบันทึกในโค้ดไม่พบ (ที่ยืนยันแล้ว: 3 และ 4)</li>
+            <li><span class="bs-dev">แจ้ง Dev</span> โบนัสยืนยันสิทธิ์ไม่เพิ่ม bonus_total</li>
+            <li>ความหมาย jang_pv type: 1 = ยืนยันสิทธิ์ · 2 = แจง Cashback · 3 = แจง/ใช้สิทธิ์โปร/สินค้า $ · 4 = สมัคร · 5 = ซื้อสินค้า (ชำระออเดอร์) · 6 = โอน PV · 9 = ตัด PV manual (ไม่เข้า Balance)</li>
         </ol>
     </div>
 </div>
