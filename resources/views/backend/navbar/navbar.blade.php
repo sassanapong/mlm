@@ -574,7 +574,16 @@
         </li>
         {{-- END ตั้งค่าเว็บไซต์ --}}
 
-
+        {{-- BEGIN สรุปโบนัสและเงื่อนไขการจ่าย --}}
+        <li>
+            <a href="{{ route('bonus_summary') }}" class="side-menu {{ request()->routeIs('bonus_summary') ? 'side-menu--active' : '' }}">
+                <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon"></i> </div>
+                <div class="side-menu__title">
+                    สรุปโบนัสและเงื่อนไขการจ่าย
+                </div>
+            </a>
+        </li>
+        {{-- END สรุปโบนัสและเงื่อนไขการจ่าย --}}
 
         {{-- --}}
 

@@ -13,6 +13,7 @@ yarn-error.log
 public/images
 public/products
 public/profile_customer
+public/salepage
 
 
  database/sql/2026_12_05_promo_star_update.sql

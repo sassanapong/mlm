@@ -426,6 +426,23 @@ class PromoRightService
                 'updated_at' => now(),
             ]);
 
+            // บันทึก PV โปรลง jang_pv ให้รหัสปลายทาง เพื่อให้เข้าคำนวณ Balance (ซ้าย/ขวา)
+            // ออเดอร์ใช้สิทธิ์ไม่ผ่าน run_payment จึงไม่มีใครบันทึกให้ (ถ้าล้มเหลว removeUseOrder ลบทิ้งด้วย)
+            $owner_pv = (float) DB::table('customers')->where('user_name', $ownerUserName)->value('pv');
+            \App\Jang_pv::create([
+                'code' => \App\Http\Controllers\Frontend\FC\RunCodeController::db_code_pv(),
+                'code_order' => $code_order,
+                'customer_username' => $ownerUserName,
+                'to_customer_username' => $target->user_name,
+                'old_position' => $old_position,
+                'position' => $config['target'],
+                'pv_old' => $owner_pv,
+                'pv' => $pv,
+                'pv_balance' => $owner_pv,
+                'type' => '3',
+                'status' => 'Success',
+            ]);
+
             // อัพตำแหน่ง + จ่าย Fast 5 ชั้นนับจากรหัสปลายทาง (ผู้แนะนำสายตรง = ผู้ถือสิทธิ์ ได้ชั้น 1)
             $bonus = \App\Http\Controllers\Frontend\ConfirmCartController::runbonus_faststart(
                 $target->user_name,
@@ -470,6 +487,7 @@ class PromoRightService
     // ลบรายการที่สร้างตอนใช้สิทธิ์ (MyISAM ย้อนกลับไม่ได้) เมื่อขั้นตอนหลังล้มเหลว
     private static function removeUseOrder($codeOrder): void
     {
+        DB::table('jang_pv')->where('code_order', $codeOrder)->delete();
         DB::table('db_order_products_list')->where('code_order', $codeOrder)->delete();
         DB::table('db_orders')->where('code_order', $codeOrder)->delete();
     }

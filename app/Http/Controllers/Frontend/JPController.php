@@ -1455,7 +1455,8 @@ private function findJangPvBonusUser($username)
                 'customers.user_name',
                 'customers.introduce_id',
                 'customers.qualification_id',
-                'customers.expire_date'
+                'customers.expire_date',
+                'customers.status_customer'
             )
             ->where(
                 'customers.user_name',
@@ -1469,17 +1470,21 @@ private function findJangPvBonusUser($username)
 
         /*
         |--------------------------------------------------------------------------
-        | มีชื่อแล้ว
+        | มีชื่อและสถานะไม่ใช่ cancel
         |--------------------------------------------------------------------------
         */
 
-        if (!empty($user->name)) {
+        if (
+            !empty($user->name)
+            && $user->status_customer !== 'cancel'
+            && \App\Support\PositionService::normalize($user->qualification_id) !== 'MC'
+        ) {
             return $user;
         }
 
         /*
         |--------------------------------------------------------------------------
-        | ไม่มีชื่อ -> ขึ้นไป Introduce ต่อ
+        | ไม่มีชื่อ / cancel / MC -> ขึ้นไป Introduce ต่อ (ไม่นับเป็นชั้น)
         |--------------------------------------------------------------------------
         */
 
