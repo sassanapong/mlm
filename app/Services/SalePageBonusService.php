@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * โบนัสฟาสสตาร์ทของออเดอร์ SalePage — จ่ายทันทีที่ออเดอร์ชำระแล้ว/อนุมัติสลิป
  *  - ชั้น 1 = แม่ทีม (ref_user_name ของออเดอร์) แล้วไล่ขึ้นสายแนะนำชั้น 2-5
+ *  - ข้ามผู้ไม่มีชื่อ / cancel / ตำแหน่ง MC ไม่นับเป็นชั้น (เหมือน Fast Start แจง/ซื้อโปร)
  *  - ผู้รับที่ Not Active (expire_date ว่าง/หมดอายุ) ได้ 0 และไม่เลื่อนชั้นให้คนอื่น
  *  - ฐานคำนวณ = pv_total ของออเดอร์, อัตราตามชั้น/ตำแหน่งผู้รับ (PositionService::referralBonusRate)
  *  - หักภาษี 3% เหมือนฟาสสตาร์ทเดิม, เข้า e-Wallet (type 10) และบันทึก report_bonus_register
@@ -88,13 +89,14 @@ class SalePageBonusService
         $guard = 0;
         while (count($chain) < self::MAX_LEVEL && $username && $guard++ < 100) {
             $c = DB::table('customers')
-                ->select('user_name', 'name', 'last_name', 'introduce_id', 'qualification_id', 'expire_date')
+                ->select('user_name', 'name', 'last_name', 'introduce_id', 'qualification_id', 'expire_date', 'status_customer')
                 ->where('user_name', $username)
                 ->first();
             if (!$c) {
                 break;
             }
-            if (!empty($c->name)) {
+            // ข้ามผู้ไม่มีชื่อ / สถานะ cancel / ตำแหน่ง MC (ไม่นับเป็นชั้น เดินขึ้นต่อ) — ตรงกับ Fast Start แจง/ซื้อโปร
+            if (!empty($c->name) && $c->status_customer != 'cancel' && PositionService::normalize($c->qualification_id) != 'MC') {
                 $chain[] = $c;
             }
             $username = $c->introduce_id;
