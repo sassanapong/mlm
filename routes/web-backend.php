@@ -139,6 +139,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::post('salepage_setting/orders/{code}/approve', 'Backend\SalePageSettingController@orderApprove')->name('salepage_setting.order_approve');
     Route::post('salepage_setting/orders/{code}/reject', 'Backend\SalePageSettingController@orderReject')->name('salepage_setting.order_reject');
     Route::post('salepage_setting/upload', 'Backend\SalePageSettingController@upload')->name('salepage_setting.upload');
+    Route::post('salepage_setting/delete_video', 'Backend\SalePageSettingController@deleteVideo')->name('salepage_setting.delete_video');
+    Route::post('salepage_setting/upload_video', 'Backend\SalePageSettingController@uploadVideo')->name('salepage_setting.upload_video');
     Route::post('salepage_setting', 'Backend\SalePageSettingController@store')->name('salepage_setting.store');
     Route::post('salepage_setting/{id}/toggle', 'Backend\SalePageSettingController@toggle')->name('salepage_setting.toggle');
     Route::post('salepage_setting/{id}', 'Backend\SalePageSettingController@update')->name('salepage_setting.update');

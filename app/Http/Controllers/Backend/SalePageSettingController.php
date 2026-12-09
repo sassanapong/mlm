@@ -123,6 +123,80 @@ class SalePageSettingController extends Controller
         return response()->json(['ok' => true, 'url' => '/salepage/' . $name]);
     }
 
+    // อัปโหลดวิดีโอ .mp4 / .webm ไม่เกิน 50 MB (ใช้กับบล็อกวิดีโอ)
+    public function uploadVideo(Request $rs)
+    {
+        $v = Validator::make($rs->all(), ['file' => 'required|file|mimes:mp4,webm|mimetypes:video/mp4,video/webm|max:51200'], [
+            'file.required' => 'กรุณาเลือกไฟล์วิดีโอ',
+            'file.mimes' => 'รองรับเฉพาะไฟล์ .mp4 หรือ .webm',
+            'file.mimetypes' => 'รองรับเฉพาะไฟล์ .mp4 หรือ .webm',
+            'file.max' => 'ไฟล์วิดีโอต้องไม่เกิน 50 MB',
+            'file.uploaded' => 'อัปโหลดไม่สำเร็จ ไฟล์อาจใหญ่เกินที่เซิร์ฟเวอร์รับได้ (ต้องไม่เกิน 50 MB)',
+        ]);
+        if ($v->fails()) {
+            return response()->json(['ok' => false, 'message' => $v->errors()->first()], 422);
+        }
+        $file = $rs->file('file');
+        $dir = public_path('salepage/videos');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $ext = strtolower($file->getClientOriginalExtension()) === 'webm' ? 'webm' : 'mp4';
+        $name = date('ymd') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        $file->move($dir, $name);
+        return response()->json(['ok' => true, 'url' => '/salepage/videos/' . $name]);
+    }
+
+    // ลบไฟล์วิดีโอที่อัปโหลดแล้วแต่ยังไม่ได้บันทึกลง DB (กดลบ/เปลี่ยนไฟล์ก่อนบันทึก) — ถ้ามีบล็อกใช้อยู่จะไม่ลบ
+    public function deleteVideo(Request $rs)
+    {
+        $path = (string) $rs->input('url');
+        if (!$this->isUploadedVideo($path)) {
+            return response()->json(['ok' => false, 'message' => 'ไม่ใช่ไฟล์วิดีโอที่อัปโหลดในระบบ'], 422);
+        }
+        $deleted = $this->purgeVideo($path);
+
+        return response()->json(['ok' => true, 'deleted' => $deleted]);
+    }
+
+    private function isUploadedVideo($path): bool
+    {
+        return (bool) preg_match('~^/salepage/videos/[A-Za-z0-9._-]+\.(mp4|webm)$~i', (string) $path);
+    }
+
+    // วิดีโอที่อัปโหลดเองซึ่งบล็อกของหน้านี้ใช้อยู่
+    private function pageVideos($pageId): array
+    {
+        $out = [];
+        foreach (DB::table('salepage_blocks')->where('salepage_id', $pageId)->where('type', 'video')->pluck('data') as $json) {
+            $u = (json_decode((string) $json, true) ?: [])['url'] ?? '';
+            if ($this->isUploadedVideo($u)) {
+                $out[] = $u;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    // ลบไฟล์จริง เมื่อไม่มีบล็อกหน้าใดอ้างถึงแล้วเท่านั้น
+    private function purgeVideo($path): bool
+    {
+        if (!$this->isUploadedVideo($path)) {
+            return false;
+        }
+        foreach (DB::table('salepage_blocks')->where('type', 'video')->pluck('data') as $json) {
+            if (((json_decode((string) $json, true) ?: [])['url'] ?? null) === $path) {
+                return false;
+            }
+        }
+        $file = public_path(ltrim($path, '/'));
+        if (is_file($file)) {
+            return @unlink($file);
+        }
+
+        return false;
+    }
+
     private function save(Request $rs, $page)
     {
         $d = $rs->json()->all();
@@ -225,6 +299,9 @@ class SalePageSettingController extends Controller
 
         $ogImage = SalePageService::cleanImage($d['og_image'] ?? '');
 
+        // วิดีโอที่อัปโหลดไว้ในหน้านี้ก่อนบันทึก (ไว้ลบไฟล์ที่ถูกเอาออก)
+        $oldVideos = $page->exists ? $this->pageVideos($page->id) : [];
+
         $saved = DB::transaction(function () use ($page, $name, $slug, $status, $d, $start, $end, $ogImage, $blocks, $offers) {
             $isNew = !$page;
             $page = $page ?: new SalePage();
@@ -277,6 +354,11 @@ class SalePageSettingController extends Controller
             }
             return $page;
         });
+
+        // ลบไฟล์วิดีโอที่ถูกเอาออกจากหน้านี้จริง (หลังบันทึกสำเร็จเท่านั้น)
+        foreach (array_diff($oldVideos, $this->pageVideos($saved->id)) as $path) {
+            $this->purgeVideo($path);
+        }
 
         return response()->json(['ok' => true, 'id' => $saved->id, 'redirect' => route('salepage_setting.edit', $saved->id)]);
     }

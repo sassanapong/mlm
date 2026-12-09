@@ -187,6 +187,8 @@ const PRODUCTS = @json($products);
 const INITIAL = @json($initial);
 const SAVE_URL = @json($mode === 'create' ? route('salepage_setting.store') : route('salepage_setting.update', $page['id']));
 const UPLOAD_URL = @json(route('salepage_setting.upload'));
+const UPLOAD_VIDEO_URL = @json(route('salepage_setting.upload_video'));
+const DELETE_VIDEO_URL = @json(route('salepage_setting.delete_video'));
 const CSRF = @json(csrf_token());
 const ORIGIN = location.origin;
 const baht = n => Number(n).toLocaleString('th-TH');
@@ -201,6 +203,32 @@ let PUBLISHED = INITIAL ? INITIAL.published : false;
 let OG = INITIAL ? INITIAL.og_image : null;
 
 /* ───────── อัปโหลดรูป ───────── */
+async function uploadVideo(file){
+  const fd = new FormData(); fd.append('file', file);
+  const r = await fetch(UPLOAD_VIDEO_URL, {method:'POST', headers:{'X-CSRF-TOKEN':CSRF, 'Accept':'application/json'}, body: fd});
+  const j = await r.json().catch(()=>({ok:false, message: r.status===413 ? 'ไฟล์ใหญ่เกินที่เซิร์ฟเวอร์รับได้' : 'อัปโหลดไม่สำเร็จ'}));
+  if (!r.ok || !j.ok) throw new Error(j.message || 'อัปโหลดไม่สำเร็จ');
+  return j.url;
+}
+const isUpVideo = u => /^\/salepage\/videos\/[A-Za-z0-9._-]+\.(mp4|webm)$/i.test(u || '');
+function syncVdel(box){ const b = box.querySelector('.b-vdel'); if (b) b.style.display = isUpVideo(box.querySelector('.b-url').value.trim()) ? '' : 'none'; }
+// ลบไฟล์จริงที่เซิร์ฟเวอร์ (ถ้าไฟล์เคยบันทึกลงหน้าแล้ว จะถูกลบตอนกดบันทึกหน้า)
+function dropVideoFile(u){ if (!isUpVideo(u)) return; fetch(DELETE_VIDEO_URL, {method:'POST', headers:{'X-CSRF-TOKEN':CSRF,'Accept':'application/json','Content-Type':'application/json'}, body: JSON.stringify({url:u})}).catch(()=>{}); }
+$(document).on('click', '.b-vdel', function(){
+  const box = this.closest('.blk-body'), url = box.querySelector('.b-url'), msg = box.querySelector('.b-vmsg');
+  dropVideoFile(url.value.trim()); url.value = ''; syncVdel(box);
+  msg.className = 'text-xs text-slate-500 b-vmsg'; msg.textContent = 'ลบวิดีโอแล้ว (ไฟล์จะถูกลบจริงเมื่อกดบันทึกหน้านี้ ถ้าเคยบันทึกไว้แล้ว)'; renderPreview();
+});
+$(document).on('input', '.b-url', function(){ syncVdel(this.closest('.blk-body')); });
+$(document).on('change', '.b-vfile', async function(){
+  const f = this.files[0]; if (!f) return;
+  const box = this.closest('.blk-body'), msg = box.querySelector('.b-vmsg'), url = box.querySelector('.b-url');
+  msg.className = 'text-xs text-slate-500 b-vmsg'; msg.textContent = 'กำลังอัปโหลด ' + f.name + ' …';
+  const prev = url.value.trim();
+  try { const nu = await uploadVideo(f); if (prev !== nu) dropVideoFile(prev); url.value = nu; syncVdel(box); msg.className = 'text-xs text-success b-vmsg'; msg.textContent = 'อัปโหลดแล้ว: ' + f.name; renderPreview(); }
+  catch (err) { msg.className = 'text-xs text-danger b-vmsg'; msg.textContent = err.message; }
+  this.value = '';
+});
 async function uploadImage(file){
   const fd = new FormData(); fd.append('file', file);
   const r = await fetch(UPLOAD_URL, {method:'POST', headers:{'X-CSRF-TOKEN':CSRF, 'Accept':'application/json'}, body: fd});
@@ -229,7 +257,8 @@ const BLOCK_META = {
 };
 const thumbHtml = u => `<div class="thumb" data-url="${esc(u)}"><img src="${esc(u)}"><button type="button" class="thumb-x" title="ลบรูป">×</button></div>`;
 function blockBody(type, d){
-  if (type==='video') return `<label class="form-label text-xs">ลิงก์วิดีโอ (YouTube หรือไฟล์ .mp4)</label><input class="form-control b-url" value="${esc(d.url)}" placeholder="https://youtu.be/...">`;
+  if (type==='video') return `<label class="form-label text-xs">ลิงก์วิดีโอ (YouTube หรือไฟล์ .mp4) หรืออัปโหลดไฟล์</label><input class="form-control b-url" value="${esc(d.url)}" placeholder="https://youtu.be/... หรืออัปโหลดไฟล์ด้านล่าง">
+    <div class="mt-2 flex items-center gap-2"><label class="btn btn-outline-secondary btn-sm mb-0" style="cursor:pointer">อัปโหลดวิดีโอ (.mp4 / .webm ไม่เกิน 50 MB)<input type="file" class="b-vfile" accept="video/mp4,video/webm,.mp4,.webm" style="display:none"></label><button type="button" class="btn btn-outline-danger btn-sm b-vdel" style="display:none">ลบวิดีโอ</button><span class="text-xs text-slate-500 b-vmsg"></span></div>`;
   if (type==='carousel') return `<div class="text-xs text-slate-500 mb-2">รูปสไลด์ (JPG/PNG/WebP ไม่เกิน 2 MB ต่อรูป) — ใช้ปุ่ม ขึ้น/ลง ที่รูปไม่ได้ ให้ลบแล้วอัปโหลดตามลำดับ</div><div class="thumbs b-thumbs">${(d.images||[]).map(thumbHtml).join('')}<label class="thumb-add" title="เพิ่มรูป">+<input type="file" class="b-file" accept="image/jpeg,image/png,image/webp" multiple style="display:none"></label></div>`;
   return `<label class="form-label text-xs">หัวข้อ</label><input class="form-control b-title mb-2" maxlength="150" value="${esc(d.title)}"><textarea class="b-sn">${d.body||''}</textarea>`;
 }
@@ -248,10 +277,10 @@ function addBlock(type, d){
   document.getElementById('blocks').appendChild(el);
   const sn = el.querySelector('.b-sn');
   if (sn && $.fn.summernote) $(sn).summernote({height:110, toolbar:[['style',['bold','italic']],['para',['ul','paragraph']]], callbacks:{onChange: renderPreview}});
-  refreshIcons(); renderPreview();
+  syncVdel(el.querySelector('.blk-body')); refreshIcons(); renderPreview();
   return el;
 }
-$('#blocks').on('click', '.b-del', function(){ $(this).closest('.blk').remove(); renderPreview(); })
+$('#blocks').on('click', '.b-del', function(){ const u = this.closest('.blk').querySelector('.b-url'); if (u) dropVideoFile(u.value.trim()); $(this).closest('.blk').remove(); renderPreview(); })
   .on('click', '.b-up', function(){ const b=$(this).closest('.blk'); b.prev().before(b); renderPreview(); })
   .on('click', '.b-down', function(){ const b=$(this).closest('.blk'); b.next().after(b); renderPreview(); })
   .on('click', '.thumb-x', function(){ $(this).closest('.thumb').remove(); renderPreview(); })

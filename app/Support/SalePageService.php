@@ -64,6 +64,10 @@ class SalePageService
     public static function cleanUrl($url): string
     {
         $url = trim((string) $url);
+        // ไฟล์วิดีโอที่อัปโหลดผ่านระบบเรา (/salepage/videos/xxx.mp4)
+        if (preg_match('~^/salepage/videos/[A-Za-z0-9._-]+\.(mp4|webm)$~i', $url)) {
+            return $url;
+        }
         return preg_match('~^https?://[^\s<>"\']+$~i', $url) ? mb_substr($url, 0, 500) : '';
     }
 
