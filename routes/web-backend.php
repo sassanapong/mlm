@@ -202,6 +202,16 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::post('eWallet/approve_update_ewallet', 'Backend\eWalletController@approve_update_ewallet')->name('approve_update_ewallet');
     Route::post('eWallet/disapproved_update_ewallet', 'Backend\eWalletController@disapproved_update_ewallet')->name('disapproved_update_ewallet');
 
+    // นำเข้า eWallet จากเอกเซล (เมนูกระเป๋าเงิน)
+    Route::get('ewallet_import', 'Backend\EwalletImportController@index')->name('ewallet_import');
+    Route::post('ewallet_import/upload', 'Backend\EwalletImportController@upload')->name('ewallet_import_upload');
+    Route::get('ewallet_import/template', 'Backend\EwalletImportController@template')->name('ewallet_import_template');
+    Route::get('ewallet_import/{id}', 'Backend\EwalletImportController@show')->where('id', '[0-9]+')->name('ewallet_import_show');
+    Route::get('ewallet_import/{id}/download', 'Backend\EwalletImportController@download')->where('id', '[0-9]+')->name('ewallet_import_download');
+    Route::post('ewallet_import/{id}/confirm', 'Backend\EwalletImportController@confirm')->where('id', '[0-9]+')->name('ewallet_import_confirm');
+    Route::post('ewallet_import/{id}/retry', 'Backend\EwalletImportController@retry')->where('id', '[0-9]+')->name('ewallet_import_retry');
+    Route::post('ewallet_import/{id}/cancel', 'Backend\EwalletImportController@cancel')->where('id', '[0-9]+')->name('ewallet_import_cancel');
+
     // EDN eWallet
 
     // BEGIN Order

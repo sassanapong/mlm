@@ -181,6 +181,12 @@
                         <div class="menu__title"> รายการโอนเงิน </div>
                     </a>
                 </li>
+                <li>
+                    <a href="{{ route('ewallet_import') }}" class="menu">
+                        <div class="side-menu__icon"> <i data-lucide="upload" class="menu__sub-icon "></i> </div>
+                        <div class="menu__title"> นำเข้า eWallet </div>
+                    </a>
+                </li>
 
             </ul>
         </li>

@@ -281,7 +281,7 @@
             <table class="bs-tbl bs-sum" style="width:100%;">
                 <thead><tr><th>โบนัส</th><th>สถานะ</th></tr></thead>
                 <tbody>
-                    <tr><td>All Sale (รายเดือน)</td><td><span class="bs-tag bs-off">ปิด</span></td></tr>
+                    <tr><td>All Sale (รายเดือน)</td><td><span class="bs-tag bs-off">ปิด (ไม่คำนวณอัตโนมัติ)</span> จ่ายด้วยการนำเข้าเอกเซลที่เมนู "กระเป๋าเงิน → นำเข้า eWallet" เข้า eWallet type 1 สถานะ 2 เต็มยอดตามไฟล์ ไม่หักภาษี บวก ewallet และ ewallet_use (ไม่เพิ่ม bonus_total) ต้องตรวจตารางและกดยืนยันก่อนจ่าย</td></tr>
                     <tr><td>Uni 24 ชั้น (4% ต่อชั้น)</td><td><span class="bs-tag bs-off">ปิดการจ่าย</span></td></tr>
                     <tr><td>ลิขสิทธิ์ / ลิขสิทธิ์ 10 ชั้น</td><td><span class="bs-tag bs-off">ปิด</span></td></tr>
                     <tr><td>ส่วนลดตอนซื้อ + Easy Cashback ส่วนต่าง</td><td><span class="bs-tag bs-off">ปิด</span></td></tr>
