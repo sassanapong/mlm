@@ -67,7 +67,13 @@
                     @endforeach
                     </tbody></table></div>
             </div>
-            <style>.swal2-container { z-index: 20000 !important; } .swal2-container .swal2-actions button { color: #fff !important; opacity: 1 !important; }</style>
+            <style>
+                .swal2-container { z-index: 20000 !important; }
+                .swal2-container .swal2-actions button { color: #fff !important; opacity: 1 !important; border: 0 !important; border-radius: .5rem !important; padding: .55rem 1.4rem !important; font-weight: 600 !important; box-shadow: none !important; }
+                .swal2-container .swal2-actions .sp-ok { background: #16a34a !important; }
+                .swal2-container .swal2-actions .sp-danger { background: #dc2626 !important; }
+                .swal2-container .swal2-actions .sp-cancel { background: #64748b !important; }
+            </style>
             <div id="slipModal" style="position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:none;align-items:center;justify-content:center;padding:1rem">
                 <div style="background:#fff;border-radius:1rem;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:1.2rem">
                     <h3 class="font-bold text-lg" id="sm-title">ตรวจสอบสลิป</h3>
@@ -500,11 +506,11 @@
         document.getElementById('sm-close').onclick = function () { modal.style.display = 'none'; };
         modal.addEventListener('click', function (e) { if (e.target === modal) modal.style.display = 'none'; });
         document.getElementById('sm-approve').onclick = function () {
-            Swal.fire({ icon: 'question', title: 'อนุมัติสลิป?', text: 'ออเดอร์จะเข้ารายการคำสั่งซื้อรอจัดส่ง', showCancelButton: true, confirmButtonText: 'อนุมัติ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#16a34a', cancelButtonColor: '#64748b', reverseButtons: true })
+            Swal.fire({ icon: 'question', title: 'อนุมัติสลิป?', text: 'ออเดอร์จะเข้ารายการคำสั่งซื้อรอจัดส่ง', showCancelButton: true, confirmButtonText: 'อนุมัติ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#16a34a', cancelButtonColor: '#64748b', reverseButtons: true, customClass: { confirmButton: 'sp-ok', cancelButton: 'sp-cancel' } })
               .then(function (r) { if (r.isConfirmed) { form.action = base + '/' + current + '/approve'; form.submit(); } });
         };
         document.getElementById('sm-reject').onclick = function () {
-            Swal.fire({ title: 'ไม่ผ่านการตรวจสลิป', input: 'text', inputPlaceholder: 'เหตุผล (ถ้ามี)', showCancelButton: true, confirmButtonText: 'ยืนยัน', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#dc2626', cancelButtonColor: '#64748b', reverseButtons: true })
+            Swal.fire({ title: 'ไม่ผ่านการตรวจสลิป', input: 'text', inputPlaceholder: 'เหตุผล (ถ้ามี)', showCancelButton: true, confirmButtonText: 'ยืนยัน', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#dc2626', cancelButtonColor: '#64748b', reverseButtons: true, customClass: { confirmButton: 'sp-danger', cancelButton: 'sp-cancel' } })
               .then(function (r) { if (r.isConfirmed) { document.getElementById('sm-note').value = r.value || ''; form.action = base + '/' + current + '/reject'; form.submit(); } });
         };
     })();
