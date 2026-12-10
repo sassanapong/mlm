@@ -47,6 +47,7 @@ trait SalesOrderTestSchema
         });
         Schema::create('member', function (Blueprint $t) {
             $t->increments('id');
+            $t->string('username')->nullable();
             $t->timestamps();
         });
         Schema::create('db_orders', function (Blueprint $t) {
@@ -105,6 +106,7 @@ trait SalesOrderTestSchema
         Schema::create('warehouse', function (Blueprint $t) {
             $t->increments('id');
             $t->integer('branch_id_fk')->nullable();
+            $t->string('w_code')->nullable();
             $t->string('w_name')->nullable();
             $t->tinyInteger('status')->default(1);
             $t->softDeletes();

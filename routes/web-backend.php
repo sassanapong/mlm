@@ -216,6 +216,27 @@ Route::prefix('admin')->middleware(['admin', 'admin.permission'])->group(functio
     Route::get('purchase_orders/{id}/pdf', 'Backend\PurchaseOrderController@pdf')->where('id', '[0-9]+')->name('purchase_orders_pdf');
     // END ใบสั่งซื้อ (PO)
 
+    // BEGIN ใบสั่งขาย (SO)
+    Route::get('sales_orders', 'Backend\SalesOrderController@index')->name('sales_orders');
+    Route::get('sales_orders/create', 'Backend\SalesOrderController@create')->name('sales_orders_create');
+    Route::post('sales_orders', 'Backend\SalesOrderController@store')->name('sales_orders_store');
+    Route::get('sales_orders/report', 'Backend\SalesOrderController@report')->name('sales_orders_report');
+    Route::get('sales_orders/report_excel', 'Backend\SalesOrderController@reportExcel')->name('sales_orders_report_excel');
+    Route::get('sales_orders/sku', 'Backend\SalesOrderController@sku')->name('sales_orders_sku');
+    Route::post('sales_orders/delivery/{id}/void', 'Backend\SalesOrderController@voidDelivery')->where('id', '[0-9]+')->name('sales_orders_void_delivery');
+    Route::get('sales_orders/delivery/{id}/pdf', 'Backend\SalesOrderController@deliveryPdf')->where('id', '[0-9]+')->name('sales_orders_delivery_pdf');
+    Route::get('sales_orders/{id}', 'Backend\SalesOrderController@show')->where('id', '[0-9]+')->name('sales_orders_show');
+    Route::get('sales_orders/{id}/edit', 'Backend\SalesOrderController@edit')->where('id', '[0-9]+')->name('sales_orders_edit');
+    Route::post('sales_orders/{id}', 'Backend\SalesOrderController@update')->where('id', '[0-9]+')->name('sales_orders_update');
+    Route::post('sales_orders/{id}/submit', 'Backend\SalesOrderController@submit')->where('id', '[0-9]+')->name('sales_orders_submit');
+    Route::post('sales_orders/{id}/approve', 'Backend\SalesOrderController@approve')->where('id', '[0-9]+')->name('sales_orders_approve');
+    Route::post('sales_orders/{id}/reject', 'Backend\SalesOrderController@reject')->where('id', '[0-9]+')->name('sales_orders_reject');
+    Route::post('sales_orders/{id}/cancel', 'Backend\SalesOrderController@cancel')->where('id', '[0-9]+')->name('sales_orders_cancel');
+    Route::post('sales_orders/{id}/close', 'Backend\SalesOrderController@close')->where('id', '[0-9]+')->name('sales_orders_close');
+    Route::post('sales_orders/{id}/deliver', 'Backend\SalesOrderController@deliver')->where('id', '[0-9]+')->name('sales_orders_deliver');
+    Route::get('sales_orders/{id}/pdf', 'Backend\SalesOrderController@pdf')->where('id', '[0-9]+')->name('sales_orders_pdf');
+    // END ใบสั่งขาย (SO)
+
     // BEGIN eWallet
     Route::get('eWallet', 'Backend\eWalletController@index')->name('eWallet');
     Route::get('withdraw', 'Backend\eWalletController@withdraw')->name('withdraw');

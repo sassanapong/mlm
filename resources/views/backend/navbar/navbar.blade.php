@@ -230,6 +230,44 @@
         </li>
         @endadminCanRoute
         {{-- END จัดซื้อ (PO) --}}
+
+        @adminCanRoute(['sales_orders', 'sales_orders_create', 'sales_orders_report'])
+        <li>
+            <a href="javascript:;" class="side-menu ">
+                <div class="side-menu__icon"> <i data-lucide="clipboard-list" class="menu__sub-icon"></i> </div>
+                <div class="side-menu__title">
+                    ใบสั่งขาย (SO)
+                    <div class="side-menu__sub-icon transform rotate-180"> <i data-lucide="chevron-down"></i> </div>
+                </div>
+            </a>
+            <ul class="side-menu__sub-icon ml-4">
+                @adminCanRoute(['sales_orders'])
+                <li>
+                    <a href="{{ route('sales_orders') }}" class="side-menu">
+                        <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon "></i> </div>
+                        <div class="side-menu__title"> ใบสั่งขาย (SO) </div>
+                    </a>
+                </li>
+                @endadminCanRoute
+                @adminCanRoute(['sales_orders_create'])
+                <li>
+                    <a href="{{ route('sales_orders_create') }}" class="side-menu">
+                        <div class="side-menu__icon"> <i data-lucide="file-plus" class="menu__sub-icon "></i> </div>
+                        <div class="side-menu__title"> สร้างใบสั่งขาย </div>
+                    </a>
+                </li>
+                @endadminCanRoute
+                @adminCanRoute(['sales_orders_report'])
+                <li>
+                    <a href="{{ route('sales_orders_report') }}" class="side-menu">
+                        <div class="side-menu__icon"> <i data-lucide="bar-chart-2" class="menu__sub-icon "></i> </div>
+                        <div class="side-menu__title"> รายงานการขายส่ง </div>
+                    </a>
+                </li>
+                @endadminCanRoute
+            </ul>
+        </li>
+        @endadminCanRoute
         <li class="side-nav__devider my-6"></li>
         {{-- BEGIN ระบบการขาย --}}
         @adminCanRoute(['orders_list', 'orders_success'])

@@ -231,6 +231,41 @@
         </li>
         @endadminCanRoute
 
+        @adminCanRoute(['sales_orders', 'sales_orders_create', 'sales_orders_report'])
+        <li>
+            <a href="javascript:;" class="menu">
+                <div class="menu__icon"> <i data-lucide="clipboard-list"></i> </div>
+                <div class="menu__title"> ใบสั่งขาย (SO) <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
+            </a>
+            <ul class="">
+                @adminCanRoute(['sales_orders'])
+                <li>
+                    <a href="{{ route('sales_orders') }}" class="menu">
+                        <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon "></i> </div>
+                        <div class="menu__title"> ใบสั่งขาย (SO) </div>
+                    </a>
+                </li>
+                @endadminCanRoute
+                @adminCanRoute(['sales_orders_create'])
+                <li>
+                    <a href="{{ route('sales_orders_create') }}" class="menu">
+                        <div class="side-menu__icon"> <i data-lucide="file-plus" class="menu__sub-icon "></i> </div>
+                        <div class="menu__title"> สร้างใบสั่งขาย </div>
+                    </a>
+                </li>
+                @endadminCanRoute
+                @adminCanRoute(['sales_orders_report'])
+                <li>
+                    <a href="{{ route('sales_orders_report') }}" class="menu">
+                        <div class="side-menu__icon"> <i data-lucide="bar-chart-2" class="menu__sub-icon "></i> </div>
+                        <div class="menu__title"> รายงานการขายส่ง </div>
+                    </a>
+                </li>
+                @endadminCanRoute
+            </ul>
+        </li>
+        @endadminCanRoute
+
         @adminCanRoute(['eWallet', 'withdraw', 'transfer'])
         <li>
             <a href="javascript:;" class="menu">

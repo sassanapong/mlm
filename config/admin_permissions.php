@@ -159,6 +159,39 @@ return [
             ],
         ],
 
+        'sales_order' => [
+            'label' => 'ขายส่ง (SO)',
+            'items' => [
+                'so.view' => [
+                    'label' => 'ดูใบสั่งขาย / พิมพ์ PDF',
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_pdf', 'sales_orders_delivery_pdf'],
+                ],
+                'so.create' => [
+                    'label' => 'สร้าง / แก้ไขร่าง / ส่งอนุมัติ / ยกเลิก SO',
+                    'routes' => [
+                        'sales_orders', 'sales_orders_show', 'sales_orders_create', 'sales_orders_store',
+                        'sales_orders_edit', 'sales_orders_update', 'sales_orders_submit', 'sales_orders_cancel', 'sales_orders_sku',
+                    ],
+                ],
+                'so.approve' => [
+                    'label' => 'อนุมัติ / ตีกลับ / ยกเลิก / ปิดใบ SO',
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_approve', 'sales_orders_reject', 'sales_orders_cancel', 'sales_orders_close'],
+                ],
+                'so.deliver' => [
+                    'label' => 'ส่งของ (ตัดสต็อก) จาก SO',
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_deliver', 'sales_orders_delivery_pdf'],
+                ],
+                'so.void' => [
+                    'label' => 'ยกเลิกใบส่งของ (คืนสต็อก)',
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_void_delivery'],
+                ],
+                'so.report' => [
+                    'label' => 'รายงานการขายส่ง',
+                    'routes' => ['sales_orders_report', 'sales_orders_report_excel'],
+                ],
+            ],
+        ],
+
         'sales' => [
             'label' => 'จัดการขาย',
             'items' => [
