@@ -116,9 +116,40 @@ class SalesOrderFlowTest extends TestCase
         $this->assertSame('cancelled', $this->so($id)->status);
 
         $id2 = SalesOrderService::save($this->data());
-        DB::table('sales_orders')->where('id', $id2)->update(['status' => 'partial']);
+        DB::table('sales_orders')->where('id', $id2)->update(['status' => 'approved']);
         DB::table('sales_order_items')->where('sales_order_id', $id2)->update(['delivered_qty' => 1]);
         $this->expectMsg(fn () => SalesOrderService::cancel($id2, 'x'), 'SO นี้ส่งของแล้ว ยกเลิกไม่ได้');
+    }
+
+    public function test_cancel_only_from_draft_pending_approved()
+    {
+        foreach (['draft', 'pending', 'approved'] as $st) {
+            $id = SalesOrderService::save($this->data());
+            DB::table('sales_orders')->where('id', $id)->update(['status' => $st]);
+            SalesOrderService::cancel($id, 'ลูกค้ายกเลิก');
+            $so = $this->so($id);
+            $this->assertSame('cancelled', $so->status);
+            $this->assertSame('ลูกค้ายกเลิก', $so->cancel_note);
+        }
+        foreach (['partial', 'delivered', 'closed', 'cancelled'] as $st) {
+            $id = SalesOrderService::save($this->data());
+            DB::table('sales_orders')->where('id', $id)->update(['status' => $st]);
+            $this->expectMsg(fn () => SalesOrderService::cancel($id, 'x'), 'ทำรายการไม่ได้');
+            $this->assertSame($st, $this->so($id)->status);
+        }
+    }
+
+    public function test_reject_and_cancel_require_note()
+    {
+        $id = SalesOrderService::save($this->data());
+        SalesOrderService::submit($id);
+        $this->expectMsg(fn () => SalesOrderService::reject($id, ''), 'กรุณาระบุเหตุผล');
+        $this->expectMsg(fn () => SalesOrderService::reject($id, "  \n"), 'กรุณาระบุเหตุผล');
+        $this->assertSame('pending', $this->so($id)->status);
+        $this->expectMsg(fn () => SalesOrderService::cancel($id, ' '), 'กรุณาระบุเหตุผล');
+        $this->assertSame('pending', $this->so($id)->status);
+        SalesOrderService::reject($id, '  แก้ราคา ');
+        $this->assertSame('แก้ราคา', $this->so($id)->reject_note);
     }
 
     public function test_close_only_from_partial()
