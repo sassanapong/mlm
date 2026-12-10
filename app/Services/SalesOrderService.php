@@ -451,4 +451,118 @@ class SalesOrderService
         }
         return array_values($latest);
     }
+
+    const REPORT_STATUSES = ['approved', 'partial', 'delivered', 'closed'];
+
+    /**
+     * รายงาน SO — filters: date_from, date_to (order_date), status, customer (like)
+     * นับเฉพาะ approved/partial/delivered/closed; มูลค่าบรรทัด = qty × unit_price × (total ÷ subtotal)
+     * ใบ closed: ยอดขาย = มูลค่าส่งแล้ว, ค้างส่ง = 0
+     */
+    public static function report(array $filters): array
+    {
+        $base = function () use ($filters) {
+            $q = DB::table('sales_orders');
+            if (!empty($filters['date_from'])) {
+                $q->where('order_date', '>=', $filters['date_from']);
+            }
+            if (!empty($filters['date_to'])) {
+                $q->where('order_date', '<=', $filters['date_to']);
+            }
+            if (!empty($filters['customer'])) {
+                $q->where('customer_name', 'like', '%' . $filters['customer'] . '%');
+            }
+            return $q;
+        };
+
+        $pending = $base()->where('status', 'pending')->count();
+
+        $statuses = self::REPORT_STATUSES;
+        if (!empty($filters['status'])) {
+            $statuses = in_array($filters['status'], $statuses, true) ? [$filters['status']] : [];
+        }
+        $orders = $statuses ? $base()->whereIn('status', $statuses)->get() : collect();
+        $items = $orders->isEmpty() ? collect() : DB::table('sales_order_items')
+            ->whereIn('sales_order_id', $orders->pluck('id')->all())->orderBy('id')->get()->groupBy('sales_order_id');
+
+        $cards = ['count' => 0, 'sales' => 0.0, 'delivered_value' => 0.0, 'outstanding_value' => 0.0];
+        $byCustomer = [];
+        $bySku = [];
+        $outstanding = [];
+
+        foreach ($orders as $so) {
+            $factor = (float) $so->subtotal > 0 ? (float) $so->total / (float) $so->subtotal : 0.0;
+            $closed = $so->status === 'closed';
+            $soDelivered = 0.0;
+            $soOrdered = 0.0;
+            foreach ($items[$so->id] ?? [] as $it) {
+                $price = (float) $it->unit_price * $factor;
+                $dq = min((int) $it->delivered_qty, (int) $it->qty);
+                $lineOrdered = (int) $it->qty * $price;
+                $lineDelivered = $dq * $price;
+                $soOrdered += $lineOrdered;
+                $soDelivered += $lineDelivered;
+
+                $key = $it->materials_id;
+                $bySku[$key] = $bySku[$key] ?? ['sku_code' => $it->sku_code, 'name' => $it->name, 'unit_name' => $it->unit_name,
+                    'qty' => 0, 'delivered_qty' => 0, 'outstanding_qty' => 0, 'sales' => 0.0];
+                $bySku[$key]['qty'] += (int) $it->qty;
+                $bySku[$key]['delivered_qty'] += (int) $it->delivered_qty;
+                $bySku[$key]['outstanding_qty'] += $closed ? 0 : max(0, (int) $it->qty - (int) $it->delivered_qty);
+                $bySku[$key]['sales'] += $closed ? $lineDelivered : $lineOrdered;
+            }
+            $sales = $closed ? $soDelivered : (float) $so->total;
+            $out = $closed ? 0.0 : max(0.0, $sales - $soDelivered);
+
+            $cards['count']++;
+            $cards['sales'] += $sales;
+            $cards['delivered_value'] += $soDelivered;
+            $cards['outstanding_value'] += $out;
+
+            $c = $so->customer_name;
+            $byCustomer[$c] = $byCustomer[$c] ?? ['customer_name' => $c, 'count' => 0, 'sales' => 0.0, 'delivered_value' => 0.0, 'outstanding_value' => 0.0];
+            $byCustomer[$c]['count']++;
+            $byCustomer[$c]['sales'] += $sales;
+            $byCustomer[$c]['delivered_value'] += $soDelivered;
+            $byCustomer[$c]['outstanding_value'] += $out;
+
+            if (in_array($so->status, ['approved', 'partial'], true)) {
+                $outstanding[] = ['so_no' => $so->so_no, 'order_date' => $so->order_date, 'delivery_date' => $so->delivery_date,
+                    'customer_name' => $c, 'total' => round((float) $so->total, 2), 'outstanding_value' => round($out, 2)];
+            }
+        }
+
+        $round = function (array $r) {
+            foreach (['sales', 'delivered_value', 'outstanding_value'] as $k) {
+                if (isset($r[$k])) {
+                    $r[$k] = round($r[$k], 2);
+                }
+            }
+            return $r;
+        };
+
+        usort($byCustomer, fn ($a, $b) => $b['sales'] <=> $a['sales']);
+        usort($bySku, fn ($a, $b) => strcmp((string) $a['sku_code'], (string) $b['sku_code']));
+        usort($outstanding, function ($a, $b) {
+            $ad = $a['delivery_date'] ?? null;
+            $bd = $b['delivery_date'] ?? null;
+            if ($ad === $bd) {
+                return strcmp($a['so_no'], $b['so_no']);
+            }
+            if ($ad === null) {
+                return 1;
+            }
+            if ($bd === null) {
+                return -1;
+            }
+            return strcmp($ad, $bd);
+        });
+
+        return [
+            'cards' => $round($cards) + ['pending_count' => $pending],
+            'by_customer' => array_map($round, $byCustomer),
+            'by_sku' => array_map($round, $bySku),
+            'outstanding' => $outstanding,
+        ];
+    }
 }
