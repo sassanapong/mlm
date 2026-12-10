@@ -179,7 +179,7 @@ return [
                 ],
                 'so.deliver' => [
                     'label' => 'ส่งของ (ตัดสต็อก) จาก SO',
-                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_deliver', 'sales_orders_delivery_pdf'],
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_deliver', 'sales_orders_delivery_pdf', 'sales_orders_sku'],
                 ],
                 'so.void' => [
                     'label' => 'ยกเลิกใบส่งของ (คืนสต็อก)',

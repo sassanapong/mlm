@@ -65,6 +65,11 @@ class RoutesPermissionTest extends TestCase
         }
     }
 
+    public function test_sku_route_is_allowed_for_deliver_permission()
+    {
+        $this->assertContains('sales_orders_sku', config('admin_permissions.groups.sales_order.items')['so.deliver']['routes']);
+    }
+
     public function test_store_then_show_renders()
     {
         $this->actingAdmin(1, true);

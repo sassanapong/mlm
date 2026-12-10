@@ -179,7 +179,7 @@ class SalesOrderController extends Controller
             'cancel' => in_array($so->status, ['draft', 'pending', 'approved'], true)
                 && (AdminPermission::can('so.create') || AdminPermission::can('so.approve'))
                 && !$items->where('delivered_qty', '>', 0)->count()
-                && !$deliveries->count(),
+                && !$deliveries->where('status', '!=', 'void')->count(),
             'close' => in_array($so->status, ['approved', 'partial', 'delivered'], true) && AdminPermission::can('so.approve'),
             'deliver' => $deliverable && AdminPermission::can('so.deliver'),
             'void' => AdminPermission::can('so.void'),
