@@ -305,7 +305,7 @@ class StockService
             'stock_id_fk' => $stockId,
             'ref_table' => $ref['table'] ?? null,
             'ref_table_id' => $ref['id'] ?? null,
-            'ref_doc' => $ref['doc_no'] ?? null,
+            'ref_doc' => $ref['ref_doc'] ?? $ref['doc_no'] ?? null,
             'doc_no' => $ref['doc_no'] ?? null,
             'doc_date' => $ref['doc_date'] ?? now(),
             'business_location_id_fk' => 1,
@@ -325,6 +325,144 @@ class StockService
         ]);
 
         return (int) $stockId;
+    }
+
+    /* ------------------------------------------------------------------
+     | ล็อกการเขียนสต็อก + เบิกจ่าย/คืนตามเอกสาร (ใบขายส่ง SO)
+     * ------------------------------------------------------------------ */
+
+    /** ความลึกของ withLock ที่ซ้อนกันอยู่ใน request นี้ (ล็อกจริงเฉพาะชั้นนอกสุด) */
+    protected static $lockDepth = 0;
+
+    /**
+     * รันงานเขียนสต็อกภายใต้ named lock ของ MySQL (GET_LOCK 'stock_write') คืนค่าของ $fn
+     * re-entrant: เรียกซ้อนกันได้ใน request เดียว; driver อื่น (sqlite ในเทสต์) เรียก $fn ตรงๆ
+     */
+    public static function withLock(callable $fn, int $timeout = 10)
+    {
+        if (DB::getDriverName() !== 'mysql') {
+            return $fn();
+        }
+
+        if (static::$lockDepth === 0) {
+            $row = DB::selectOne("SELECT GET_LOCK('stock_write', ?) AS got", [$timeout]);
+            if (!$row || (int) $row->got !== 1) {
+                throw new \RuntimeException('ระบบกำลังตัดสต็อกรายการอื่นอยู่ กรุณาลองใหม่อีกครั้ง');
+            }
+        }
+
+        static::$lockDepth++;
+        try {
+            return $fn();
+        } finally {
+            static::$lockDepth--;
+            if (static::$lockDepth === 0) {
+                DB::select("SELECT RELEASE_LOCK('stock_write')");
+            }
+        }
+    }
+
+    /** lot ที่ส่งของได้: คลังนี้, amt > 0, ไม่ถูกลบ, ไม่ใช่ NO-LOT, ยังไม่หมดอายุ ณ $onDate */
+    protected static function issuableLots(int $materialId, int $warehouseId, string $onDate)
+    {
+        return DB::table('db_stocks')
+            ->where('materials_id_fk', $materialId)
+            ->where('warehouse_id_fk', $warehouseId)
+            ->where('amt', '>', 0)
+            ->whereNull('deleted_at')
+            ->where('lot_number', '<>', self::SHORTAGE_LOT)
+            ->where(function ($q) use ($onDate) {
+                $q->whereNull('lot_expired_date')->orWhere('lot_expired_date', '>=', $onDate);
+            });
+    }
+
+    /** ยอดที่ส่งได้ของ SKU ในคลัง ณ วันที่ $onDate (Y-m-d) */
+    public static function available(int $materialId, int $warehouseId, string $onDate): int
+    {
+        return (int) static::issuableLots($materialId, $warehouseId, $onDate)->sum('amt');
+    }
+
+    /**
+     * ตัดสต็อกแบบ FIFO ตามวันหมดอายุ (lot ไม่มีวันหมดอายุท้ายสุด แล้วตาม id) เฉพาะ lot ที่นับใน available()
+     * ไม่พอ → throw RuntimeException โดยไม่แตะสต็อก (ผู้เรียกควรเช็ค available() ก่อน)
+     * $ref: table, id, doc_no, ref_doc, doc_date, note
+     * $branchId ไม่ใช้กรอง lot (ยอดที่ส่งได้นับตามคลังเท่านั้น ให้ตรงกับ available())
+     * คืน [['stock_id' => int, 'lot_number' => ?string, 'lot_expired_date' => ?string, 'amt' => int], ...]
+     */
+    public static function issue(int $materialId, int $branchId, int $warehouseId, int $amt, string $onDate, array $ref): array
+    {
+        if ($amt <= 0) {
+            return [];
+        }
+
+        $lots = static::issuableLots($materialId, $warehouseId, $onDate)
+            ->orderByRaw('lot_expired_date IS NULL, lot_expired_date ASC')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $have = (int) $lots->sum('amt');
+        if ($have < $amt) {
+            throw new \RuntimeException('สต็อกไม่พอส่งของ (ต้องการ ' . $amt . ' มีที่ส่งได้ ' . $have . ')');
+        }
+
+        $note = $ref['note'] ?? 'ส่งของ';
+        $detail = [];
+        $left = $amt;
+        foreach ($lots as $lot) {
+            if ($left <= 0) {
+                break;
+            }
+            $take = min($left, (int) $lot->amt);
+            DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt - ' . $take), 'updated_at' => now()]);
+            static::movement($lot, $take, 2, $ref, $note);
+            $detail[] = [
+                'stock_id' => (int) $lot->id,
+                'lot_number' => $lot->lot_number,
+                'lot_expired_date' => $lot->lot_expired_date,
+                'amt' => $take,
+            ];
+            $left -= $take;
+        }
+        return $detail;
+    }
+
+    /**
+     * คืนสต็อกตาม detail ที่ได้จาก issue() เข้า lot เดิม; ถ้า lot เดิมหาย/ถูก soft delete
+     * จะรับเข้าใหม่ (receive) ด้วยเลข lot/วันหมดอายุเดิม ในคลัง $ref['branch_id'] / $ref['warehouse_id']
+     * $ref: table, id, doc_no, ref_doc, doc_date, note, branch_id, warehouse_id
+     *       (+ materials_id — ใช้เมื่อแถว lot เดิมถูกลบถาวร)
+     */
+    public static function restore(array $detail, array $ref): void
+    {
+        $note = $ref['note'] ?? 'คืนสต็อก';
+        foreach ($detail as $d) {
+            $amt = (int) ($d['amt'] ?? 0);
+            if ($amt <= 0) {
+                continue;
+            }
+            $orig = DB::table('db_stocks')->where('id', $d['stock_id'] ?? 0)->lockForUpdate()->first();
+
+            if ($orig && $orig->deleted_at === null) {
+                DB::table('db_stocks')->where('id', $orig->id)->update(['amt' => DB::raw('amt + ' . $amt), 'updated_at' => now()]);
+                static::movement($orig, $amt, 1, $ref, $note);
+                continue;
+            }
+
+            $materialId = (int) ($orig->materials_id_fk ?? $d['materials_id'] ?? $ref['materials_id'] ?? 0);
+            if ($materialId <= 0) {
+                throw new \RuntimeException('คืนสต็อกไม่ได้: ไม่พบ lot เดิม (stock_id ' . ($d['stock_id'] ?? '-') . ')');
+            }
+            static::receive(
+                $materialId,
+                (int) ($ref['branch_id'] ?? $orig->branch_id_fk ?? 0),
+                (int) ($ref['warehouse_id'] ?? $orig->warehouse_id_fk ?? 0),
+                (string) ($d['lot_number'] ?? $orig->lot_number ?? ''),
+                $d['lot_expired_date'] ?? ($orig->lot_expired_date ?? null),
+                $amt,
+                ['note' => $note] + $ref
+            );
+        }
     }
 
     /* ------------------------------------------------------------------
@@ -356,25 +494,39 @@ class StockService
             return null;
         }
 
-        return DB::transaction(function () use ($orderId) {
-            $order = DB::table('db_orders')->where('id', $orderId)->lockForUpdate()->first(['id', 'code_order', 'order_status_id_fk']);
-            if (!$order) {
-                return null;
-            }
-            $status = (int) $order->order_status_id_fk;
-            $rec = DB::table('stock_order_deductions')->where('order_id', $orderId)->lockForUpdate()->first();
-            $isDeducted = $rec && $rec->status === 'deducted';
+        // ล็อก stock_write อยู่นอก transaction: ปล่อยล็อกหลัง commit แล้วเท่านั้น
+        return static::withLock(function () use ($orderId) {
+            return DB::transaction(function () use ($orderId) {
+                $order = DB::table('db_orders')->where('id', $orderId)->lockForUpdate()->first(['id', 'code_order', 'order_status_id_fk']);
+                if (!$order) {
+                    return null;
+                }
+                $status = (int) $order->order_status_id_fk;
+                $rec = DB::table('stock_order_deductions')->where('order_id', $orderId)->lockForUpdate()->first();
+                $isDeducted = $rec && $rec->status === 'deducted';
 
-            if (in_array($status, self::PAID_STATUSES, true) && !$isDeducted) {
-                static::deduct($order, $rec);
-                return 'deducted';
-            }
-            if (in_array($status, self::CANCEL_STATUSES, true) && $isDeducted) {
-                static::giveBack($order, $rec);
-                return 'returned';
-            }
-            return null;
+                if (in_array($status, self::PAID_STATUSES, true) && !$isDeducted) {
+                    static::deduct($order, $rec);
+                    return 'deducted';
+                }
+                if (in_array($status, self::CANCEL_STATUSES, true) && $isDeducted) {
+                    static::giveBack($order, $rec);
+                    return 'returned';
+                }
+                return null;
+            });
         });
+    }
+
+    /** $ref ของ movement ที่มาจากบิลหน้าร้าน (db_orders) */
+    protected static function orderRef($order): array
+    {
+        return [
+            'table' => 'db_orders',
+            'id' => $order->id,
+            'doc_no' => $order->code_order,
+            'ref_doc' => $order->code_order,
+        ];
     }
 
     protected static function deduct($order, $rec): void
@@ -412,7 +564,7 @@ class StockService
                 }
                 $take = min($left, (int) $lot->amt);
                 DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt - ' . $take), 'updated_at' => now()]);
-                static::movement($lot, $take, 2, $order, 'ตัดสต็อกอัตโนมัติจากคำสั่งซื้อ');
+                static::movement($lot, $take, 2, static::orderRef($order), 'ตัดสต็อกอัตโนมัติจากคำสั่งซื้อ');
                 $detail[] = ['stock_id' => $lot->id, 'materials_id' => $mid, 'amt' => $take];
                 $left -= $take;
             }
@@ -420,7 +572,7 @@ class StockService
             if ($left > 0) {
                 $lot = static::shortageLot($mid);
                 DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt - ' . $left), 'updated_at' => now()]);
-                static::movement($lot, $left, 2, $order, 'ตัดสต็อกอัตโนมัติ (สต็อกไม่พอ ติดลบ)');
+                static::movement($lot, $left, 2, static::orderRef($order), 'ตัดสต็อกอัตโนมัติ (สต็อกไม่พอ ติดลบ)');
                 $detail[] = ['stock_id' => $lot->id, 'materials_id' => $mid, 'amt' => $left];
             }
         }
@@ -447,7 +599,7 @@ class StockService
                 continue;
             }
             DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt + ' . (int) $d['amt']), 'updated_at' => now()]);
-            static::movement($lot, (int) $d['amt'], 1, $order, 'คืนสต็อกจากการยกเลิกคำสั่งซื้อ');
+            static::movement($lot, (int) $d['amt'], 1, static::orderRef($order), 'คืนสต็อกจากการยกเลิกคำสั่งซื้อ');
         }
         DB::table('stock_order_deductions')->where('id', $rec->id)->update([
             'status' => 'returned',
@@ -486,16 +638,17 @@ class StockService
         return DB::table('db_stocks')->where('id', $id)->first();
     }
 
-    protected static function movement($lot, int $amt, int $inOut, $order, string $note): void
+    /** $ref: table, id, doc_no, ref_doc (ไม่มี = doc_no), doc_date (ไม่มี = now()) */
+    protected static function movement($lot, int $amt, int $inOut, array $ref, string $note): void
     {
         $admin = auth('admin')->user();
         DB::table('db_stock_movement')->insert([
             'stock_id_fk' => $lot->id,
-            'ref_table' => 'db_orders',
-            'ref_table_id' => $order->id,
-            'ref_doc' => $order->code_order,
-            'doc_no' => $order->code_order,
-            'doc_date' => now(),
+            'ref_table' => $ref['table'] ?? null,
+            'ref_table_id' => $ref['id'] ?? null,
+            'ref_doc' => $ref['ref_doc'] ?? $ref['doc_no'] ?? null,
+            'doc_no' => $ref['doc_no'] ?? null,
+            'doc_date' => $ref['doc_date'] ?? now(),
             'business_location_id_fk' => $lot->business_location_id_fk ?? 1,
             'branch_id_fk' => $lot->branch_id_fk,
             'materials_id_fk' => $lot->materials_id_fk,

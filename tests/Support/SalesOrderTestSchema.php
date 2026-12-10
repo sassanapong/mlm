@@ -26,7 +26,7 @@ trait SalesOrderTestSchema
                   '2026_12_10_000001_create_sales_orders'] as $m) {
             $this->artisan('migrate', [
                 '--path' => 'database/migrations/' . $m . '.php',
-            ])->run();
+            ])->assertExitCode(0)->run();
         }
         AdminPermission::flush();
     }
@@ -149,10 +149,32 @@ trait SalesOrderTestSchema
         ]);
     }
 
+    /** สร้างคลัง (และแถว branchs ถ้ายังไม่มี) คืน warehouse.id */
+    protected function makeWarehouse(int $branchId = 1): int
+    {
+        if (!DB::table('branchs')->where('id', $branchId)->exists()) {
+            DB::table('branchs')->insert([
+                'id' => $branchId,
+                'b_code' => 'B' . $branchId,
+                'b_name' => 'สาขา ' . $branchId,
+                'status' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        return DB::table('warehouse')->insertGetId([
+            'branch_id_fk' => $branchId,
+            'w_name' => 'คลัง ' . uniqid(),
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     /** ตั้งแอดมินที่ login (guard admin); super=true → มี role is_super */
     protected function actingAdmin(int $id, bool $super = false): void
     {
-        $attrs = ['id' => $id, 'admin_role_id' => null];
+        $attrs = ['id' => $id, 'name' => 'admin' . $id, 'admin_role_id' => null];
         if ($super) {
             $roleId = DB::table('admin_roles')->insertGetId([
                 'name' => 'test-super-' . $id . '-' . uniqid(),
