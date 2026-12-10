@@ -197,6 +197,23 @@ class DeliveryTest extends TestCase
         $this->expectMsg(fn () => SalesOrderService::deliver($so, $this->header(['warehouse_id_fk' => $other]), [$item => 1]), 'ในคลังนี้ส่งได้ 0 ห่อ');
     }
 
+    public function test_inactive_or_deleted_warehouse_rejected_and_nothing_written()
+    {
+        [$so, [$item]] = $this->approvedSo();
+        $before = $this->snapshot($so);
+
+        DB::table('warehouse')->where('id', $this->wh)->update(['status' => 0]);
+        $writes = $this->captureWrites(function () use ($so, $item) {
+            $this->expectMsg(fn () => SalesOrderService::deliver($so, $this->header(), [$item => 1]), 'ไม่พร้อมใช้งาน');
+        });
+        $this->assertSame([], $writes);
+
+        DB::table('warehouse')->where('id', $this->wh)->update(['status' => 1, 'deleted_at' => now()]);
+        $this->expectMsg(fn () => SalesOrderService::deliver($so, $this->header(), [$item => 1]), 'ไม่พร้อมใช้งาน');
+
+        $this->assertSame($before, $this->snapshot($so));
+    }
+
     public function test_warehouse_must_belong_to_branch()
     {
         [$so, [$item]] = $this->approvedSo();

@@ -334,6 +334,13 @@ class StockService
     /** ความลึกของ withLock ที่ซ้อนกันอยู่ใน request นี้ (ล็อกจริงเฉพาะชั้นนอกสุด) */
     protected static $lockDepth = 0;
 
+    /** ชื่อ lock แยกตามฐานข้อมูล (GET_LOCK เป็น server-global) ไม่เกิน 64 ตัวอักษร */
+    public static function lockName(): string
+    {
+        $name = 'stock_write:' . DB::getDatabaseName();
+        return strlen($name) > 64 ? 'stock_write:' . md5($name) : $name;
+    }
+
     /**
      * รันงานเขียนสต็อกภายใต้ named lock ของ MySQL (GET_LOCK 'stock_write') คืนค่าของ $fn
      * re-entrant: เรียกซ้อนกันได้ใน request เดียว; driver อื่น (sqlite ในเทสต์) เรียก $fn ตรงๆ
@@ -344,8 +351,9 @@ class StockService
             return $fn();
         }
 
+        $lockName = static::lockName();
         if (static::$lockDepth === 0) {
-            $row = DB::selectOne("SELECT GET_LOCK('stock_write', ?) AS got", [$timeout]);
+            $row = DB::selectOne('SELECT GET_LOCK(?, ?) AS got', [$lockName, $timeout]);
             if (!$row || (int) $row->got !== 1) {
                 throw new \RuntimeException('ระบบกำลังตัดสต็อกรายการอื่นอยู่ กรุณาลองใหม่อีกครั้ง');
             }
@@ -357,7 +365,7 @@ class StockService
         } finally {
             static::$lockDepth--;
             if (static::$lockDepth === 0) {
-                DB::select("SELECT RELEASE_LOCK('stock_write')");
+                DB::select('SELECT RELEASE_LOCK(?)', [$lockName]);
             }
         }
     }
@@ -370,7 +378,9 @@ class StockService
             ->where('warehouse_id_fk', $warehouseId)
             ->where('amt', '>', 0)
             ->whereNull('deleted_at')
-            ->where('lot_number', '<>', self::SHORTAGE_LOT)
+            ->where(function ($q) {
+                $q->whereNull('lot_number')->orWhere('lot_number', '<>', self::SHORTAGE_LOT);
+            })
             ->where(function ($q) use ($onDate) {
                 $q->whereNull('lot_expired_date')->orWhere('lot_expired_date', '>=', $onDate);
             });

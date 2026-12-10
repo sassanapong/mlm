@@ -244,8 +244,9 @@ class SalesOrderService
                 if (!$branchId || !$warehouseId) {
                     throw new RuntimeException('กรุณาเลือกสาขาและคลังที่ส่งของ');
                 }
-                if (!DB::table('warehouse')->where('id', $warehouseId)->where('branch_id_fk', $branchId)->exists()) {
-                    throw new RuntimeException('คลังที่เลือกไม่อยู่ในสาขานี้');
+                if (!DB::table('warehouse')->where('id', $warehouseId)->where('branch_id_fk', $branchId)
+                    ->where('status', 1)->whereNull('deleted_at')->exists()) {
+                    throw new RuntimeException('คลังที่เลือกไม่อยู่ในสาขานี้หรือไม่พร้อมใช้งาน');
                 }
                 $date = static::dateOrToday($header['delivered_date'] ?? null);
 

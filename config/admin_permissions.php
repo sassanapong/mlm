@@ -170,16 +170,16 @@ return [
                     'label' => 'สร้าง / แก้ไขร่าง / ส่งอนุมัติ / ยกเลิก SO',
                     'routes' => [
                         'sales_orders', 'sales_orders_show', 'sales_orders_create', 'sales_orders_store',
-                        'sales_orders_edit', 'sales_orders_update', 'sales_orders_submit', 'sales_orders_cancel', 'sales_orders_sku',
+                        'sales_orders_edit', 'sales_orders_update', 'sales_orders_submit', 'sales_orders_cancel', 'sales_orders_sku', 'sales_orders_pdf',
                     ],
                 ],
                 'so.approve' => [
                     'label' => 'อนุมัติ / ตีกลับ / ยกเลิก / ปิดใบ SO',
-                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_approve', 'sales_orders_reject', 'sales_orders_cancel', 'sales_orders_close'],
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_pdf', 'sales_orders_approve', 'sales_orders_reject', 'sales_orders_cancel', 'sales_orders_close'],
                 ],
                 'so.deliver' => [
                     'label' => 'ส่งของ (ตัดสต็อก) จาก SO',
-                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_deliver', 'sales_orders_delivery_pdf', 'sales_orders_sku'],
+                    'routes' => ['sales_orders', 'sales_orders_show', 'sales_orders_deliver', 'sales_orders_pdf', 'sales_orders_delivery_pdf', 'sales_orders_sku'],
                 ],
                 'so.void' => [
                     'label' => 'ยกเลิกใบส่งของ (คืนสต็อก)',

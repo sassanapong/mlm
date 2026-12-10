@@ -70,6 +70,63 @@ class RoutesPermissionTest extends TestCase
         $this->assertContains('sales_orders_sku', config('admin_permissions.groups.sales_order.items')['so.deliver']['routes']);
     }
 
+    /** รัน middleware จริง (App\Http\Middleware\AdminPermission) กับ route จริง ด้วย role ที่มีสิทธิ์ตัวเดียว */
+    protected function middlewareStatus(string $permission, string $routeName): int
+    {
+        $roleId = DB::table('admin_roles')->insertGetId([
+            'name' => 'r-' . uniqid(), 'is_super' => 0, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('admin_role_permissions')->insert(['admin_role_id' => $roleId, 'permission' => $permission]);
+        \App\Services\AdminPermission::flush();
+        auth('admin')->setUser(new \Illuminate\Auth\GenericUser(['id' => 50 + $roleId, 'name' => 'x', 'admin_role_id' => $roleId]));
+
+        $route = Route::getRoutes()->getByName($routeName);
+        $request = \Illuminate\Http\Request::create('/x', 'GET');
+        $request->setRouteResolver(function () use ($route) {
+            return $route;
+        });
+        try {
+            (new \App\Http\Middleware\AdminPermission)->handle($request, function () {
+                return response('ok', 200);
+            });
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            return $e->getStatusCode();
+        }
+        return 200;
+    }
+
+    public function test_pdf_route_allowed_for_every_role_that_sees_the_pdf_button()
+    {
+        foreach (['so.view', 'so.create', 'so.approve', 'so.deliver'] as $perm) {
+            $this->assertSame(200, $this->middlewareStatus($perm, 'sales_orders_pdf'), $perm);
+        }
+        $this->assertSame(403, $this->middlewareStatus('so.void', 'sales_orders_pdf'));
+        $this->assertSame(403, $this->middlewareStatus('so.report', 'sales_orders_pdf'));
+    }
+
+    public function test_show_can_matrix_follows_status()
+    {
+        $this->actingAdmin(1, true);
+        $sku = $this->makeSku('S1', 'ห่อ');
+        $id = \App\Services\SalesOrderService::save([
+            'customer_name' => 'ก', 'order_date' => now()->toDateString(), 'vat_mode' => 'none',
+            'items' => [['materials_id' => $sku, 'qty' => 2, 'unit_price' => 5]],
+        ]);
+        $c = app(SalesOrderController::class);
+        $can = function (string $status) use ($c, $id) {
+            DB::table('sales_orders')->where('id', $id)->update(['status' => $status]);
+            return $c->show($id)->getData()['can'];
+        };
+
+        $this->assertFalse($can('approved')['close']);
+        $this->assertTrue($can('approved')['void']);
+        $this->assertFalse($can('delivered')['close']);
+        $this->assertTrue($can('partial')['close']);
+        $closed = $can('closed');
+        $this->assertFalse($closed['close']);
+        $this->assertFalse($closed['void']);
+    }
+
     public function test_store_then_show_renders()
     {
         $this->actingAdmin(1, true);

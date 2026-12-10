@@ -62,6 +62,23 @@ class StockIssueTest extends TestCase
         $this->assertSame(12, StockService::available($this->sku, $this->wh, $this->today));
     }
 
+    public function test_null_lot_number_is_available_and_issuable()
+    {
+        $n = $this->makeLot($this->sku, $this->wh, 6, null, null);
+        $this->makeLot($this->sku, $this->wh, -3, null, StockService::SHORTAGE_LOT);
+
+        $this->assertSame(6, StockService::available($this->sku, $this->wh, $this->today));
+        StockService::issue($this->sku, 1, $this->wh, 4, $this->today, $this->ref());
+        $this->assertSame(2, $this->amt($n));
+    }
+
+    public function test_lock_name_is_per_database_and_within_limit()
+    {
+        $name = StockService::lockName();
+        $this->assertStringStartsWith('stock_write:', $name);
+        $this->assertLessThanOrEqual(64, strlen($name));
+    }
+
     public function test_issue_takes_fifo_by_expiry_and_skips_expired()
     {
         $near = $this->makeLot($this->sku, $this->wh, 4, $this->days(1), 'NEAR');

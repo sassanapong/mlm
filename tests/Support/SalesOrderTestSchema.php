@@ -134,7 +134,7 @@ trait SalesOrderTestSchema
         ]);
     }
 
-    protected function makeLot(int $sku, int $warehouseId, int $amt, ?string $exp = null, string $lot = 'L1', int $branchId = 1): int
+    protected function makeLot(int $sku, int $warehouseId, int $amt, ?string $exp = null, ?string $lot = 'L1', int $branchId = 1): int
     {
         return DB::table('db_stocks')->insertGetId([
             'business_location_id_fk' => 1,
