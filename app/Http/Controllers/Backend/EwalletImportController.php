@@ -74,11 +74,20 @@ class EwalletImportController extends Controller
         $warningRows = count(array_filter($checked, function ($r) {
             return !empty($r['has_warning']);
         }));
+        $ok = array_filter($checked, function ($r) {
+            return $r['check_status'] === 'ok';
+        });
         $total = array_sum(array_map(function ($r) {
-            return $r['check_status'] === 'ok' ? (float) $r['amount'] : 0;
-        }, $checked));
+            return (float) $r['amount'];
+        }, $ok));
+        $totalTax = array_sum(array_map(function ($r) {
+            return (float) $r['tax_amount'];
+        }, $ok));
+        $totalNet = array_sum(array_map(function ($r) {
+            return (float) $r['net_amount'];
+        }, $ok));
 
-        $batchId = DB::transaction(function () use ($file, $path, $hash, $checked, $errorRows, $warningRows, $total, $request) {
+        $batchId = DB::transaction(function () use ($file, $path, $hash, $checked, $errorRows, $warningRows, $total, $totalTax, $totalNet, $request) {
             $batchId = DB::table('ewallet_import_batches')->insertGetId([
                 'file_name' => $file->getClientOriginalName(),
                 'file_path' => $path,
@@ -87,6 +96,8 @@ class EwalletImportController extends Controller
                 'error_rows' => $errorRows,
                 'warning_rows' => $warningRows,
                 'total_amount' => round($total, 2),
+                'total_tax' => round($totalTax, 2),
+                'total_net' => round($totalNet, 2),
                 'status' => 'draft',
                 'created_by' => $this->admin()->id ?? null,
                 'created_by_name' => $this->adminName(),
@@ -104,6 +115,8 @@ class EwalletImportController extends Controller
                         'file_member_name' => $r['file_member_name'] ?: null,
                         'raw_amount' => $r['raw_amount'],
                         'amount' => $r['amount'],
+                        'tax_amount' => $r['tax_amount'],
+                        'net_amount' => $r['net_amount'],
                         'note' => $r['note'],
                         'customer_id' => $r['customer_id'],
                         'customer_name' => $r['customer_name'],
@@ -197,6 +210,64 @@ class EwalletImportController extends Controller
         $batch = DB::table('ewallet_import_batches')->where('id', $id)->first();
         abort_if(!$batch || !Storage::exists($batch->file_path), 404);
         return Storage::download($batch->file_path, $batch->file_name);
+    }
+
+    /** รายงานสรุปการนำเข้า (Excel): ยอดไฟล์ ภาษี 3% ยอดสุทธิ ต่อรายการ + ยอดรวม */
+    public function report($id)
+    {
+        $batch = DB::table('ewallet_import_batches')->where('id', $id)->first();
+        abort_if(!$batch, 404);
+        $items = DB::table('ewallet_import_items')->where('batch_id', $id)->orderBy('row_no')->get();
+
+        $book = new Spreadsheet();
+        $sheet = $book->getActiveSheet();
+        $sheet->setTitle('สรุปนำเข้า eWallet');
+        $sheet->fromArray([
+            ['รายงานนำเข้า eWallet #' . $batch->id],
+            ['ไฟล์', $batch->file_name, 'อัปโหลดโดย', $batch->created_by_name, $batch->created_at],
+            ['ยืนยันโดย', $batch->confirmed_by_name, 'เวลายืนยัน', $batch->confirmed_at, 'สถานะ', $batch->status],
+            [],
+            ['แถวในไฟล์', 'รหัสสมาชิก', 'ชื่อในระบบ', 'ยอดในไฟล์ (ก่อนหักภาษี)', 'ภาษี ' . EwalletImportService::TAX_PERCENT . '%', 'ยอดสุทธิเข้า eWallet', 'รายละเอียด', 'ผลตรวจ', 'ผลจ่าย', 'เลขรายการ', 'ยอด eWallet ก่อน', 'ยอด eWallet หลัง'],
+        ], null, 'A1');
+        $r = 6;
+        $sum = ['amount' => 0, 'tax' => 0, 'net' => 0];
+        foreach ($items as $i) {
+            $paid = $i->status === 'success';
+            if ($i->check_status === 'ok') {
+                $sum['amount'] += $i->amount;
+                $sum['tax'] += $i->tax_amount;
+                $sum['net'] += $paid ? $i->net_amount : 0;
+            }
+            $sheet->setCellValueExplicit('B' . $r, (string) $i->user_name, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue('A' . $r, $i->row_no);
+            $sheet->setCellValue('C' . $r, $i->customer_name);
+            $sheet->setCellValue('D' . $r, $i->amount);
+            $sheet->setCellValue('E' . $r, $i->tax_amount);
+            $sheet->setCellValue('F' . $r, $i->net_amount);
+            $sheet->setCellValue('G' . $r, $i->note);
+            $sheet->setCellValue('H' . $r, $i->check_status === 'ok' ? 'ผ่าน' : 'ผิด: ' . $i->check_message);
+            $sheet->setCellValue('I' . $r, $paid ? 'สำเร็จ' : ($i->status === 'failed' ? 'ล้มเหลว: ' . $i->error : 'ยังไม่จ่าย'));
+            $sheet->setCellValue('J' . $r, $i->transaction_code);
+            $sheet->setCellValue('K' . $r, $i->old_balance);
+            $sheet->setCellValue('L' . $r, $i->new_balance);
+            $r++;
+        }
+        $sheet->setCellValue('C' . $r, 'รวมรายการที่ผ่านตรวจ');
+        $sheet->setCellValue('D' . $r, round($sum['amount'], 2));
+        $sheet->setCellValue('E' . $r, round($sum['tax'], 2));
+        $sheet->setCellValue('F' . $r, round($sum['net'], 2));
+        $sheet->setCellValue('G' . $r, '(ยอดสุทธิรวมนับเฉพาะรายการที่จ่ายสำเร็จแล้ว)');
+        $sheet->getStyle('A1')->getFont()->setBold(true);
+        $sheet->getStyle('A5:L5')->getFont()->setBold(true);
+        $sheet->getStyle('A' . $r . ':L' . $r)->getFont()->setBold(true);
+        $sheet->getStyle('D6:F' . $r)->getNumberFormat()->setFormatCode('#,##0.00');
+        foreach (range('A', 'L') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        return response()->streamDownload(function () use ($book) {
+            (new Xlsx($book))->save('php://output');
+        }, 'ewallet_import_report_' . $batch->id . '.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     /** ไฟล์เอกเซลตัวอย่าง */

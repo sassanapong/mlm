@@ -9,16 +9,17 @@ use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
- * นำเข้ายอดเข้า eWallet จากเอกเซล (จ่ายเต็มยอดตามไฟล์ ไม่หักภาษี)
+ * นำเข้ายอดเข้า eWallet จากเอกเซล (ยอดในไฟล์ = ยอดก่อนหักภาษี หักภาษี 3% แล้วจ่ายยอดสุทธิ)
  *
  * ขั้นตอน: parse() อ่านไฟล์ → ตรวจทีละแถว (check_status ok/error) → แอดมินดูตาราง → pay() จ่ายจริง
- * จ่ายเหมือน RunErrorController::import_ewallet() เดิม: ewallet.type 1 status 2,
- * บวก customers.ewallet และ customers.ewallet_use (ไม่แตะ bonus_total)
+ * บันทึกแบบเดียวกับโบนัสอื่น: bonus_full = ยอดไฟล์, tax_total = ภาษี 3%, amt = ยอดสุทธิ
+ * ewallet.type 1 status 2, บวก customers.ewallet และ ewallet_use ด้วยยอดสุทธิ (ไม่แตะ bonus_total)
  */
 class EwalletImportService
 {
     const MAX_ROWS = 5000;
     const USER_NAME_LEN = 7;
+    const TAX_PERCENT = 3;
 
     /** ลำดับของคำที่ใช้จับหัวคอลัมน์ (ตัดช่องว่างแล้วเทียบแบบมีคำนี้อยู่) */
     const HEADERS = [
@@ -128,6 +129,12 @@ class EwalletImportService
         return bcadd(sprintf('%.10F', (float) $raw), '0.005', 2);
     }
 
+    /** ภาษีของยอดในไฟล์ (ปัดครึ่งขึ้น 2 ตำแหน่ง) */
+    public static function taxOf($gross)
+    {
+        return bcadd(bcmul((string) $gross, (string) (self::TAX_PERCENT / 100), 6), '0.005', 2);
+    }
+
     /**
      * ตรวจทุกแถวแล้วคืนรายการพร้อม check_status/check_message ให้บันทึกลง items
      */
@@ -195,6 +202,8 @@ class EwalletImportService
             $out[] = $row + [
                 'user_name' => $user,
                 'amount' => $amount,
+                'tax_amount' => $amount !== null ? self::taxOf($amount) : null,
+                'net_amount' => $amount !== null ? bcsub($amount, self::taxOf($amount), 2) : null,
                 'customer_id' => $customer->id ?? null,
                 'customer_name' => $customerName,
                 'check_status' => $errors ? 'error' : 'ok',
@@ -286,7 +295,9 @@ class EwalletImportService
                         throw new \RuntimeException('ไม่พบสมาชิก ' . $item->user_name);
                     }
 
-                    $amount = $item->amount;
+                    $gross = $item->amount;
+                    $tax = $item->tax_amount;
+                    $amount = $item->net_amount; // ยอดสุทธิที่เข้า eWallet
                     $oldBalance = $customer->ewallet ?: 0;
                     $newBalance = bcadd((string) $oldBalance, (string) $amount, 2);
                     $newUse = bcadd((string) ($customer->ewallet_use ?: 0), (string) $amount, 2);
@@ -300,8 +311,9 @@ class EwalletImportService
                         'transaction_code' => $code,
                         'customers_id_fk' => $customer->id,
                         'customer_username' => $item->user_name,
-                        'tax_total' => 0,
-                        'bonus_full' => $amount,
+                        'tax_percen' => self::TAX_PERCENT,
+                        'tax_total' => $tax,
+                        'bonus_full' => $gross,
                         'amt' => $amount,
                         'old_balance' => $oldBalance,
                         'balance' => $newBalance,
@@ -340,7 +352,7 @@ class EwalletImportService
         // สรุปผลลง batch จากข้อมูลจริงในตาราง items
         $sum = DB::table('ewallet_import_items')
             ->where('batch_id', $batchId)
-            ->selectRaw("SUM(status='success') paid_rows, SUM(status='failed') failed_rows, COALESCE(SUM(CASE WHEN status='success' THEN amount END),0) paid_amount")
+            ->selectRaw("SUM(status='success') paid_rows, SUM(status='failed') failed_rows, COALESCE(SUM(CASE WHEN status='success' THEN net_amount END),0) paid_amount")
             ->first();
         $pendingLeft = DB::table('ewallet_import_items')->where('batch_id', $batchId)->where('status', 'pending')->count();
         DB::table('ewallet_import_batches')->where('id', $batchId)->update([

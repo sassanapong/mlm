@@ -13,6 +13,8 @@
     $statusText = ['draft' => 'รอยืนยัน (ยังไม่จ่ายเงิน)', 'processing' => 'กำลังจ่าย', 'completed' => 'จ่ายครบแล้ว', 'partial' => 'จ่ายบางส่วน มีรายการล้มเหลว', 'cancelled' => 'ยกเลิก'];
     $okCount = $items->where('check_status', 'ok')->count();
     $okAmount = $items->where('check_status', 'ok')->sum('amount');
+    $okTax = $items->where('check_status', 'ok')->sum('tax_amount');
+    $okNet = $items->where('check_status', 'ok')->sum('net_amount');
     $rawSum = $items->sum(function ($i) { return (float) str_replace(',', '', $i->raw_amount); });
 @endphp
 <h2 class="text-lg font-medium mr-auto mt-2">นำเข้า eWallet #{{ $batch->id }} — {{ $statusText[$batch->status] ?? $batch->status }}</h2>
@@ -34,11 +36,19 @@
         <div class="col-span-6 md:col-span-3">ผ่านการตรวจ: <b class="text-success">{{ number_format($okCount) }}</b></div>
         <div class="col-span-6 md:col-span-3">ผิด (ห้ามยืนยัน): <b class="{{ $batch->error_rows ? 'text-danger' : '' }}">{{ number_format($batch->error_rows) }}</b></div>
         <div class="col-span-6 md:col-span-3">เตือน (ชื่อไม่ตรง/เติมศูนย์): <b class="{{ $batch->warning_rows ? 'text-warning' : '' }}">{{ number_format($batch->warning_rows) }}</b></div>
-        <div class="col-span-12 md:col-span-6 text-base">ยอดรวมที่จะจ่าย: <b>{{ number_format($okAmount, 2) }}</b> บาท
-            <div class="text-xs text-slate-500">ยอดรวมในไฟล์ก่อนปัดเศษ {{ number_format($rawSum, 4) }} บาท · แต่ละแถวปัดเป็น 2 ตำแหน่ง</div></div>
+        <div class="col-span-12">
+            <table class="table table-bordered w-auto">
+                <tbody>
+                    <tr><td>ยอดในไฟล์ (ก่อนหักภาษี)</td><td class="text-right">{{ number_format($okAmount, 2) }} บาท</td></tr>
+                    <tr><td>หักภาษี {{ \App\Services\EwalletImportService::TAX_PERCENT }}%</td><td class="text-right text-danger">- {{ number_format($okTax, 2) }} บาท</td></tr>
+                    <tr class="bg-slate-100"><td><b>ยอดสุทธิที่เข้า eWallet</b></td><td class="text-right"><b>{{ number_format($okNet, 2) }} บาท</b></td></tr>
+                </tbody>
+            </table>
+            <div class="text-xs text-slate-500">ยอดรวมในไฟล์ก่อนปัดเศษ {{ number_format($rawSum, 4) }} บาท · แต่ละแถวปัดเป็น 2 ตำแหน่ง ภาษีคิดต่อแถว (ปัดครึ่งขึ้น) · นับเฉพาะแถวที่ผ่านการตรวจ</div>
+        </div>
         @if ($batch->status != 'draft' && $batch->status != 'cancelled')
             <div class="col-span-12 md:col-span-6 text-base">จ่ายแล้ว: <b class="text-success">{{ number_format($batch->paid_rows) }}</b> รายการ
-                / {{ number_format($batch->paid_amount, 2) }} บาท · ล้มเหลว: <b>{{ number_format($batch->failed_rows) }}</b></div>
+                / ยอดสุทธิ {{ number_format($batch->paid_amount, 2) }} บาท · ล้มเหลว: <b>{{ number_format($batch->failed_rows) }}</b></div>
         @endif
     </div>
 
@@ -46,7 +56,7 @@
         @if ($batch->status == 'draft')
             @if ($batch->error_rows == 0)
                 <form action="{{ route('ewallet_import_confirm', $batch->id) }}" method="POST"
-                    onsubmit="this.querySelector('button').disabled=true; return confirm('ยืนยันจ่ายเข้า eWallet {{ number_format($okCount) }} รายการ รวม {{ number_format($okAmount, 2) }} บาท ?\nเมื่อยืนยันแล้วย้อนกลับไม่ได้');">
+                    onsubmit="this.querySelector('button').disabled=true; return confirm('ยืนยันจ่ายเข้า eWallet {{ number_format($okCount) }} รายการ\nยอดในไฟล์ {{ number_format($okAmount, 2) }} หักภาษี {{ number_format($okTax, 2) }}\nยอดสุทธิเข้า eWallet {{ number_format($okNet, 2) }} บาท ?\nเมื่อยืนยันแล้วย้อนกลับไม่ได้');">
                     @csrf
                     <button type="submit" class="btn btn-success">ยืนยัน จ่ายเข้า eWallet</button>
                 </form>
@@ -63,6 +73,7 @@
                 <button type="submit" class="btn btn-warning">จ่ายรายการที่ค้างอีกครั้ง</button>
             </form>
         @endif
+        <a href="{{ route('ewallet_import_report', $batch->id) }}" class="btn btn-outline-success">ดาวน์โหลดรายงานสรุป (Excel)</a>
         <a href="{{ route('ewallet_import') }}" class="btn btn-outline-secondary">กลับ</a>
     </div>
 </div>
@@ -82,7 +93,7 @@
             <thead>
                 <tr class="bg-slate-100">
                     <th>แถว</th><th>รหัสสมาชิก</th><th>ชื่อในไฟล์</th><th>ชื่อในระบบ</th>
-                    <th class="text-right">ยอด (บาท)</th><th>รายละเอียด</th><th>ผลตรวจ</th>
+                    <th class="text-right">ยอดในไฟล์</th><th class="text-right">ภาษี</th><th class="text-right">สุทธิ</th><th>รายละเอียด</th><th>ผลตรวจ</th>
                     @if ($batch->status != 'draft' && $batch->status != 'cancelled')
                         <th>ผลจ่าย</th><th>เลขรายการ</th><th class="text-right">ยอดก่อน</th><th class="text-right">ยอดหลัง</th>
                     @endif
@@ -98,6 +109,8 @@
                         <td>{{ $i->file_member_name }}</td>
                         <td>{{ $i->customer_name }}</td>
                         <td class="text-right">{{ $i->amount !== null ? number_format($i->amount, 2) : $i->raw_amount }}</td>
+                        <td class="text-right">{{ $i->tax_amount !== null ? number_format($i->tax_amount, 2) : '' }}</td>
+                        <td class="text-right">{{ $i->net_amount !== null ? number_format($i->net_amount, 2) : '' }}</td>
                         <td>{{ $i->note }}</td>
                         <td>
                             @if ($i->check_status == 'error')<span class="text-danger">ผิด</span>
