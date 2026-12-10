@@ -298,25 +298,69 @@ class SalesOrderController extends Controller
         ]);
     }
 
-    /* ---------------- Task 7: PDF / รายงาน (ยังไม่ทำ) ---------------- */
-
+    /* ---------------- PDF / รายงาน ---------------- */
     public function pdf($id)
     {
-        abort(501);
+        $so = DB::table('sales_orders')->where('id', $id)->first();
+        abort_unless($so, 404);
+        $items = DB::table('sales_order_items')->where('sales_order_id', $id)->orderBy('id')->get();
+        $users = DB::table('member')->whereIn('id', array_filter([$so->created_by, $so->approved_by]) ?: [0])->get(['id', 'username', 'name', 'last_name'])->keyBy('id');
+        $warehouse = $so->warehouse_id_fk ? DB::table('warehouse')->where('id', $so->warehouse_id_fk)->first() : null;
+        $company = PO::company();
+
+        $pdf = \PDF::loadView('backend.sales_order.pdf', compact('so', 'items', 'users', 'warehouse', 'company'), [], [
+            'title' => 'ใบสั่งขาย ' . $so->so_no,
+            'margin_top' => 10,
+            'margin_bottom' => 12,
+        ]);
+        return $pdf->stream($so->so_no . '.pdf');
     }
 
+    /** $id = id ของใบส่งของ (DO) */
     public function deliveryPdf($id)
     {
-        abort(501);
+        $do = DB::table('sales_order_deliveries')->where('id', $id)->first();
+        abort_unless($do, 404);
+        $so = DB::table('sales_orders')->where('id', $do->sales_order_id)->first();
+        abort_unless($so, 404);
+        $items = DB::table('sales_order_delivery_items as d')
+            ->join('sales_order_items as i', 'i.id', '=', 'd.sales_order_item_id')
+            ->where('d.delivery_id', $id)->orderBy('d.id')
+            ->get(['d.qty', 'd.detail', 'i.sku_code', 'i.name', 'i.unit_name']);
+        $users = DB::table('member')->whereIn('id', array_filter([$do->delivered_by]) ?: [0])->get(['id', 'username', 'name', 'last_name'])->keyBy('id');
+        $warehouse = $do->warehouse_id_fk ? DB::table('warehouse')->where('id', $do->warehouse_id_fk)->first() : null;
+        $company = PO::company();
+
+        $pdf = \PDF::loadView('backend.sales_order.delivery_pdf', compact('do', 'so', 'items', 'users', 'warehouse', 'company'), [], [
+            'title' => 'ใบส่งของ ' . $do->delivery_no,
+            'margin_top' => 10,
+            'margin_bottom' => 12,
+        ]);
+        return $pdf->stream($do->delivery_no . '.pdf');
+    }
+
+    protected function reportFilters(Request $request): array
+    {
+        return [
+            'date_from' => $request->input('date_from') ?: now()->startOfMonth()->toDateString(),
+            'date_to' => $request->input('date_to') ?: now()->toDateString(),
+            'status' => (string) $request->input('status', ''),
+            'customer' => (string) $request->input('customer', ''),
+        ];
     }
 
     public function report(Request $request)
     {
-        abort(501);
+        $filters = $this->reportFilters($request);
+        $report = SO::report($filters);
+        return view('backend.sales_order.report', compact('filters', 'report'));
     }
 
     public function reportExcel(Request $request)
     {
-        abort(501);
+        return \Maatwebsite\Excel\Facades\Excel::download(
+            new \App\Exports\SalesOrderReportExport($this->reportFilters($request)),
+            'sales-order-report-' . now()->format('Ymd') . '.xlsx'
+        );
     }
 }

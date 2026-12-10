@@ -106,17 +106,6 @@ class RoutesPermissionTest extends TestCase
         ]));
     }
 
-    public function test_stubs_return_501()
-    {
-        foreach (['pdf', 'deliveryPdf'] as $m) {
-            try {
-                app(SalesOrderController::class)->$m(1);
-                $this->fail('no abort');
-            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-                $this->assertSame(501, $e->getStatusCode());
-            }
-        }
-    }
 
     /**
      * layout app_new พึ่งเมนู/route อื่นของระบบจริง (logout ฯลฯ) จึงสลับเป็น layout เปล่าที่แสดงทุก section
