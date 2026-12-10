@@ -30,14 +30,8 @@ class StockSummaryController extends Controller
         $ids = $items->pluck('id')->all();
         $onHand = StockService::onHand($ids);
 
-        // ยอดตัดขาย (ออก) - คืน (เข้า) จากบิล ในช่วงวันที่
-        $sold = DB::table('db_stock_movement')
-            ->whereIn('materials_id_fk', $ids ?: [0])
-            ->where('ref_table', 'db_orders')
-            ->whereBetween('doc_date', [$dateStart . ' 00:00:00', $dateEnd . ' 23:59:59'])
-            ->groupBy('materials_id_fk')
-            ->select('materials_id_fk', DB::raw('SUM(CASE WHEN in_out = 2 THEN amt ELSE -amt END) as qty'))
-            ->pluck('qty', 'materials_id_fk');
+        // ยอดตัดขาย (ออก) - คืน (เข้า) จากบิล/ใบขาย SO ในช่วงวันที่
+        $sold = self::soldQty($ids, $dateStart, $dateEnd);
 
         $usedIn = DB::table('product_materals as pm')
             ->join('products_details as d', function ($j) {
@@ -77,5 +71,19 @@ class StockSummaryController extends Controller
         ];
 
         return view('backend.stock.summary.index', compact('rows', 'totals', 'dateStart', 'dateEnd'));
+    }
+
+    /** [materials_id => qty] ตัดขาย (ออก) - คืน (เข้า) จากบิลและใบขาย SO ในช่วงวันที่ */
+    protected static function soldQty(array $ids, string $dateStart, string $dateEnd): array
+    {
+        $sold = DB::table('db_stock_movement')
+            ->whereIn('materials_id_fk', $ids ?: [0])
+            ->whereIn('ref_table', ['db_orders', 'sales_orders'])
+            ->whereBetween('doc_date', [$dateStart . ' 00:00:00', $dateEnd . ' 23:59:59'])
+            ->groupBy('materials_id_fk')
+            ->select('materials_id_fk', DB::raw('SUM(CASE WHEN in_out = 2 THEN amt ELSE -amt END) as qty'))
+            ->pluck('qty', 'materials_id_fk');
+
+        return array_map('intval', $sold->all());
     }
 }
