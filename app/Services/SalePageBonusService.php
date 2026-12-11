@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
  * โบนัสฟาสสตาร์ทของออเดอร์ SalePage — จ่ายทันทีที่ออเดอร์ชำระแล้ว/อนุมัติสลิป
  *  - ชั้น 1 = แม่ทีม (ref_user_name ของออเดอร์) แล้วไล่ขึ้นสายแนะนำชั้น 2-5
  *  - ข้ามผู้ไม่มีชื่อ / cancel / ตำแหน่ง MC ไม่นับเป็นชั้น (เหมือน Fast Start แจง/ซื้อโปร)
- *  - ผู้รับที่ Not Active (expire_date ว่าง/หมดอายุ) ได้ 0 และไม่เลื่อนชั้นให้คนอื่น
+ *  - ไม่เช็ควันหมดอายุ (expire_date) ของผู้รับ — ผู้รับที่ข้ามเฉพาะ ไม่มีชื่อ/cancel/MC (ผู้ใช้สั่ง 2026-12-11)
  *  - ฐานคำนวณ = pv_total ของออเดอร์, อัตราตามชั้น/ตำแหน่งผู้รับ (PositionService::referralBonusRate)
  *  - หักภาษี 3% เหมือนฟาสสตาร์ทเดิม, เข้า e-Wallet (type 10) และบันทึก report_bonus_register
  *  - จ่ายซ้ำไม่ได้: เช็คจาก report_bonus_register.code_order
@@ -116,11 +116,7 @@ class SalePageBonusService
                 $level = $i + 1;
                 $q = ($c->qualification_id === null || $c->qualification_id === '' || $c->qualification_id === '-') ? 'MC' : $c->qualification_id;
                 $rate = PositionService::referralBonusRate($level, $q);
-                // Active ทั่วไป (expire_date) หมดอายุ/ไม่มี = Not Active ไม่ได้รับโบนัส (ไม่เลื่อนให้คนอื่น)
-                $active = !empty($c->expire_date) && strtotime($c->expire_date) >= strtotime(date('Y-m-d'));
-                if (!$active) {
-                    $rate = 0;
-                }
+                // ไม่เช็ควันหมดอายุของผู้รับ: หมดอายุ/ว่างก็ได้โบนัสตามอัตรา
                 $full = round($pv * $rate / 100, 3);
                 $tax = round($full * 3 / 100, 3);
                 $net = round($full - $tax, 3);
@@ -144,7 +140,7 @@ class SalePageBonusService
                     'bonus' => $net,
                     'type' => 'jangpv',
                     'status' => 'success',
-                    'remark_transfer' => $active ? '' : 'Not Active',
+                    'remark_transfer' => '',
                     'date_active' => date('Y-m-d'),
                 ]);
 
