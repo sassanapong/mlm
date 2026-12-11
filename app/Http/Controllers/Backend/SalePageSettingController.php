@@ -251,6 +251,16 @@ class SalePageSettingController extends Controller
             } else {
                 $data = ['title' => mb_substr(trim(strip_tags((string) ($b['title'] ?? ''))), 0, 150), 'body' => SalePageService::cleanHtml($b['body'] ?? '')];
             }
+            // ข้ามบล็อกที่ยังว่าง (ไม่ได้กรอกอะไร) — SalePage ที่มีแต่เซตสินค้าก็บันทึกได้
+            if ($type === 'video' && $data['url'] === '') {
+                continue;
+            }
+            if ($type === 'carousel' && !$data['images']) {
+                continue;
+            }
+            if (!in_array($type, ['video', 'carousel'], true) && $data['title'] === '' && trim(strip_tags($data['body'], '<img>')) === '') {
+                continue;
+            }
             $blocks[] = ['type' => $type, 'data' => $data];
         }
 

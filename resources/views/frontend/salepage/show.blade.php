@@ -106,6 +106,7 @@
     $offersDone = false;
     $offersHtml = true;
   @endphp
+  @php $videoAutoDone = false; @endphp
   @foreach($page['blocks'] as $b)
     @if($b['type'] === 'guarantee' && !$offersDone)
       @include('frontend.salepage._offers')
@@ -113,9 +114,14 @@
     @endif
 
     @if($b['type'] === 'video')
-      @php $v = \App\Support\SalePageService::video($b['url'] ?? ''); @endphp
-      @if($v && $v['type'] === 'iframe')<div class="vid"><iframe src="{{ $v['src'] }}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>
-      @elseif($v && $v['type'] === 'file')<div class="vid"><video src="{{ $v['src'] }}" controls playsinline preload="metadata"></video></div>
+      @php
+        $v = \App\Support\SalePageService::video($b['url'] ?? '');
+        // วิดีโอแรกของหน้าเล่นอัตโนมัติ (เบราว์เซอร์อนุญาตเฉพาะแบบปิดเสียง ผู้ชมกดเปิดเสียงเองได้)
+        $autoplay = !$videoAutoDone && $v && in_array($v['type'], ['iframe', 'file'], true);
+        if ($autoplay) { $videoAutoDone = true; }
+      @endphp
+      @if($v && $v['type'] === 'iframe')<div class="vid"><iframe src="{{ $v['src'] }}{{ $autoplay ? '?autoplay=1&mute=1&playsinline=1' : '' }}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen @if(!$autoplay) loading="lazy" @endif></iframe></div>
+      @elseif($v && $v['type'] === 'file')<div class="vid"><video src="{{ $v['src'] }}" controls playsinline preload="{{ $autoplay ? 'auto' : 'metadata' }}" @if($autoplay) autoplay muted @endif></video></div>
       @elseif($v)<div class="hero"><div class="play">▶</div><a href="{{ $v['src'] }}" target="_blank" rel="noopener">ดูวิดีโอ</a></div>@endif
 
     @elseif($b['type'] === 'text')

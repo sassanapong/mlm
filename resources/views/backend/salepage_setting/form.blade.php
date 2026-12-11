@@ -141,6 +141,7 @@
                         <button type="button" class="btn btn-primary" onclick="addBlock($('#addBlockType').val())"><i data-lucide="plus" class="w-4 h-4 mr-1"></i> เพิ่มบล็อก</button>
                     </div>
                 </div>
+                <div class="text-xs text-slate-500 mb-3" style="background:#f8fafc;border-radius:.5rem;padding:.5rem .75rem">ไม่จำเป็นต้องมีเนื้อหา — จะใส่เฉพาะเซตสินค้า (แท็บเซตโปรโมชัน) อย่างเดียวก็ได้ บล็อกที่ยังว่างจะไม่ถูกบันทึก</div>
                 <div id="blocks" class="space-y-3"></div>
             </div>
 
@@ -481,7 +482,7 @@ if (INITIAL) {
   INITIAL.blocks.forEach(b => addBlock(b.type, b));
   INITIAL.offers.forEach(o => addOffer(o));
 } else {
-  addBlock('video', {url:''}); addBlock('text', {title:'', body:''});
+  // หน้าใหม่เริ่มจากเซตสินค้าอย่างเดียวได้ — เนื้อหา (วิดีโอ/ข้อความ/สไลด์) เพิ่มเองเมื่อต้องการ
   if (PRODUCTS.length) addOffer();
 }
 showStatus(); syncLinks(); refreshIcons(); renderPreview();
