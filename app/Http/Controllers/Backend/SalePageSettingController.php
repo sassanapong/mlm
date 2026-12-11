@@ -310,7 +310,7 @@ class SalePageSettingController extends Controller
         $ogImage = SalePageService::cleanImage($d['og_image'] ?? '');
 
         // วิดีโอที่อัปโหลดไว้ในหน้านี้ก่อนบันทึก (ไว้ลบไฟล์ที่ถูกเอาออก)
-        $oldVideos = $page->exists ? $this->pageVideos($page->id) : [];
+        $oldVideos = $page ? $this->pageVideos($page->id) : [];
 
         $saved = DB::transaction(function () use ($page, $name, $slug, $status, $d, $start, $end, $ogImage, $blocks, $offers) {
             $isNew = !$page;
