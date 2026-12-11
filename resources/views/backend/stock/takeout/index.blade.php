@@ -437,7 +437,7 @@
             let max_amt = $(this).attr('max');
 
             if (number > max_amt) {
-                $('.amt_err').text('จำนวนในสต็อกไม่เพียงพอ');
+                $('.amt_err').text('จำนวนเกินสต็อก (ยอดคงเหลือจะติดลบ)');
             } else {
                 $('.amt_err').text('');
             }

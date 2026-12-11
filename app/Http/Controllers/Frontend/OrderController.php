@@ -333,7 +333,7 @@ class OrderController extends Controller
         }
 
         // จำนวนที่สั่งได้ (null = ไม่จำกัด / สินค้าไม่ได้เปิดตัดสต็อก)
-        $stock_left = $product ? (\App\Services\StockService::availableSets([$product->products_id])[$product->products_id] ?? null) : null;
+        $stock_left = ($product && !\App\Services\StockService::allowNegative()) ? (\App\Services\StockService::availableSets([$product->products_id])[$product->products_id] ?? null) : null;
 
         $data = array(
             'product' => $product,
@@ -355,7 +355,7 @@ class OrderController extends Controller
         }
 
         // สต็อก: เฉพาะสินค้าที่เปิดตัดสต็อกอัตโนมัติ
-        $stockSets = \App\Services\StockService::availableSets($products->pluck('products_id')->all());
+        $stockSets = \App\Services\StockService::allowNegative() ? [] : \App\Services\StockService::availableSets($products->pluck('products_id')->all());
 
         return [
             'status' => 'success',

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
  * - ตัดสต็อกเฉพาะสินค้าที่เปิด "ตัดสต็อกอัตโนมัติ" (products.stock_auto_deduct)
  * - ตัดเมื่อบิลเข้าสถานะชำระแล้ว (PAID_STATUSES) / คืนเมื่อบิลถูกยกเลิก (CANCEL_STATUSES)
  * - ตัดแบบ FIFO ตามวันหมดอายุ lot; ถ้าไม่พอ ส่วนที่ขาดไปติดลบที่ lot "NO-LOT" (ไม่ทำให้การชำระเงินล้ม)
+ * - stock.allow_negative (ค่าเริ่มต้น เปิด) = ลูกค้าสั่งเกินสต็อกได้ ไม่ถูกบล็อกที่ตะกร้า/ชำระเงิน
  * - บิลก่อนเปิดใช้ระบบ (id <= stock.order_cutoff_id) จะไม่ถูกตัดย้อนหลัง
  */
 class StockService
@@ -24,6 +25,20 @@ class StockService
     const SHORTAGE_LOT = 'NO-LOT';
 
     protected static $cutoff = null;
+    protected static $allowNegative = null;
+
+    /**
+     * อนุญาตให้ขายเกินสต็อก (สต็อกติดลบได้) — app_settings: stock.allow_negative
+     * ไม่มีค่า / '1' = อนุญาต (ค่าเริ่มต้น), '0' = ห้ามสั่งเกินสต็อก
+     */
+    public static function allowNegative(): bool
+    {
+        if (static::$allowNegative === null) {
+            $v = DB::table('app_settings')->where('key', 'stock.allow_negative')->value('value');
+            static::$allowNegative = $v === null || (string) $v !== '0';
+        }
+        return static::$allowNegative;
+    }
 
     /* ------------------------------------------------------------------
      | อ่านข้อมูลสต็อก
@@ -103,6 +118,9 @@ class StockService
      */
     public static function validateItems(array $items): ?string
     {
+        if (static::allowNegative()) {
+            return null; // ขายเกินได้ ส่วนที่ขาดจะติดลบตอนตัดสต็อก
+        }
         $items = array_filter($items, function ($qty) {
             return (int) $qty > 0;
         });
