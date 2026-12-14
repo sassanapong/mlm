@@ -102,9 +102,11 @@
                 </li>
             @endif 
            
+            @if(\App\Support\SalePageSystem::enabled())
             <li class="nav-item">
                 <a class="nav-link" href="{{ route('salepage_affiliate') }}"> SalePage ของฉัน (ข้อมูลติดต่อ) </a>
             </li>
+            @endif
             <li class="nav-item">
                 <a class="nav-link" href="{{ route('editprofileimg') }}"> อัพโหลดรูปโปรไฟล์ </a>
             </li>

@@ -5,6 +5,9 @@
 <style>
     .pg-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-top:.5rem; }
     .pg-head h2 { font-size:1.35rem; font-weight:700; color:#0f172a; line-height:1.2; }
+    .sys-chip { font-size:.78rem; font-weight:700; border-radius:999px; padding:.25rem .75rem; } .sys-chip.on { background:#dcfce7; color:#15803d; } .sys-chip.off { background:#fee2e2; color:#b91c1c; }
+    .swal2-container { z-index:20000 !important; } .swal2-container .swal2-actions button { color:#fff !important; opacity:1 !important; border:0 !important; border-radius:.5rem !important; padding:.55rem 1.4rem !important; font-weight:600 !important; box-shadow:none !important; }
+    .swal2-container .swal2-actions .sp-ok { background:#16a34a !important; } .swal2-container .swal2-actions .sp-danger { background:#dc2626 !important; } .swal2-container .swal2-actions .sp-cancel { background:#64748b !important; }
     .pg-head p { color:#64748b; font-size:.85rem; margin-top:.15rem; }
 
     .kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; margin-top:1.25rem; }
@@ -70,8 +73,18 @@
 @endphp
 <div class="pg-head" style="margin-top:1.25rem">
     <div><h2>รายการ SalePage</h2><p>จัดการหน้าขายสำหรับแชร์ผ่าน Line OA / Affiliate และตั้งเซตโปรโมชันของแต่ละหน้า</p></div>
-    <div class="flex gap-2"><a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a></div>
+    <div class="flex gap-2 items-center">
+        <form method="post" action="{{ route('salepage_setting.system') }}" id="sysForm" class="flex items-center gap-2">
+            @csrf
+            <input type="hidden" name="state" id="sysState" value="{{ $systemOn ? 'off' : 'on' }}">
+            <span class="sys-chip {{ $systemOn ? 'on' : 'off' }}">{{ $systemOn ? 'ระบบเปิดอยู่' : 'ระบบปิดอยู่' }}</span>
+            <button type="button" id="sysBtn" class="btn {{ $systemOn ? 'btn-outline-danger' : 'btn-success' }}">{{ $systemOn ? 'ปิดระบบ SalePage' : 'เปิดระบบ SalePage' }}</button>
+        </form>
+        <a href="{{ route('salepage_setting.create') }}" class="btn btn-primary shadow-md"><i data-lucide="plus" class="w-4 h-4 mr-2"></i> เพิ่ม SalePage</a></div>
 </div>
+
+@if(session('success'))<div class="alert alert-success-soft show flex items-center mb-2 mt-4" role="alert">{{ session('success') }}</div>@endif
+@unless($systemOn)<div class="alert alert-danger-soft show flex items-center mb-2 mt-4" role="alert">ระบบ SalePage ปิดอยู่ — หน้าขาย /sp/*, หน้าเช็คพัสดุ, หน้า Affiliate ของสมาชิก และแบนเนอร์ในหน้าสมาชิกถูกซ่อนทั้งหมด (หลังบ้าน การอนุมัติสลิป และโบนัสของออเดอร์เดิมยังทำงานปกติ)</div>@endunless
 
 <div class="kpis">
     @foreach ([['SalePage ทั้งหมด', count($pages), 'layout-template', 'v'], ['เปิดใช้งานอยู่', $count['active'] ?? 0, 'check-circle', 'g'], ['ออเดอร์จากลิงก์ (รวม)', number_format(collect($pages)->sum('orders')), 'shopping-cart', 'a'], ['เข้าชม (รวม)', number_format(collect($pages)->sum('visits')), 'eye', 'b']] as $c)
@@ -144,6 +157,17 @@
 @endsection
 @section('script')
 <script>
+document.getElementById('sysBtn').addEventListener('click', function () {
+    var turningOff = document.getElementById('sysState').value === 'off';
+    Swal.fire({
+        icon: turningOff ? 'warning' : 'question',
+        title: turningOff ? 'ปิดระบบ SalePage ทั้งหมด?' : 'เปิดระบบ SalePage?',
+        text: turningOff ? 'หน้าบ้านจะไม่แสดงหน้าขาย หน้าเช็คพัสดุ หน้า Affiliate และแบนเนอร์ในหน้าสมาชิก' : 'หน้าบ้านจะกลับมาแสดงผลตามปกติ',
+        showCancelButton: true, confirmButtonText: turningOff ? 'ปิดระบบ' : 'เปิดระบบ', cancelButtonText: 'ยกเลิก', reverseButtons: true,
+        confirmButtonColor: turningOff ? '#dc2626' : '#16a34a', cancelButtonColor: '#64748b',
+        customClass: { confirmButton: turningOff ? 'sp-danger' : 'sp-ok', cancelButton: 'sp-cancel' }
+    }).then(function (r) { if (r.isConfirmed) document.getElementById('sysForm').submit(); });
+});
 (function(){
   let st = 'all';
   function apply(){

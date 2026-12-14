@@ -138,6 +138,7 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     Route::get('salepage_setting/orders', function () { return redirect()->route('orders_list'); }); // หน้าเดิมรวมเข้า รายการ คำสั่งซื้อ แล้ว
     Route::post('salepage_setting/orders/{code}/approve', 'Backend\SalePageSettingController@orderApprove')->name('salepage_setting.order_approve');
     Route::post('salepage_setting/orders/{code}/reject', 'Backend\SalePageSettingController@orderReject')->name('salepage_setting.order_reject');
+    Route::post('salepage_setting/system', 'Backend\SalePageSettingController@systemToggle')->name('salepage_setting.system');
     Route::post('salepage_setting/upload', 'Backend\SalePageSettingController@upload')->name('salepage_setting.upload');
     Route::post('salepage_setting/delete_video', 'Backend\SalePageSettingController@deleteVideo')->name('salepage_setting.delete_video');
     Route::post('salepage_setting/upload_video', 'Backend\SalePageSettingController@uploadVideo')->name('salepage_setting.upload_video');

@@ -687,7 +687,9 @@
                     </div>
                 </div>
             </div>
+            @if(\App\Support\SalePageSystem::enabled())
             @include('frontend/_home_affiliate')
+            @endif
             <div class="row">
                 <div class="col-md-12">
                     <div class="card card-box borderR10 mb-2 mb-md-0">

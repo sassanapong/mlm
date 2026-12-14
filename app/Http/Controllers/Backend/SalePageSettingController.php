@@ -39,7 +39,17 @@ class SalePageSettingController extends Controller
                 ];
             })->all();
 
-        return view('backend/salepage_setting/index', ['pages' => $pages]);
+        return view('backend/salepage_setting/index', ['pages' => $pages, 'systemOn' => \App\Support\SalePageSystem::enabled()]);
+    }
+
+    // เปิด/ปิดทั้งระบบ SalePage (ปิด = หน้าบ้านไม่แสดงทั้งระบบ)
+    public function systemToggle(Request $rs)
+    {
+        $on = $rs->input('state') === 'on';
+        \App\Support\SalePageSystem::set($on);
+        \Log::info('SalePage system ' . ($on ? 'ON' : 'OFF'), ['admin' => optional(Auth::guard('admin')->user())->id]);
+
+        return back()->withSuccess($on ? 'เปิดระบบ SalePage แล้ว หน้าบ้านแสดงผลตามปกติ' : 'ปิดระบบ SalePage แล้ว หน้าบ้านไม่แสดงผลทั้งระบบ');
     }
 
     public function create()

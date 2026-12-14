@@ -128,3 +128,11 @@ PREPARE st FROM @s;
 EXECUTE st;
 DEALLOCATE PREPARE st;
 INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_11_000001_add_show_phone_line_url_to_salepage_affiliates' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_11_000001_add_show_phone_line_url_to_salepage_affiliates');
+CREATE TABLE IF NOT EXISTS `salepage_settings` (
+  `key` VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `value` VARCHAR(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` TIMESTAMP NULL DEFAULT NULL,
+  `updated_at` TIMESTAMP NULL DEFAULT NULL,
+  PRIMARY KEY (`key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_14_000001_create_salepage_settings_table' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_14_000001_create_salepage_settings_table');
