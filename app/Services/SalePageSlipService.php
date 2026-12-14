@@ -48,6 +48,12 @@ class SalePageSlipService
             return ['status' => 'duplicate', 'message' => 'สลิปนี้เคยถูกใช้แล้ว'];
         }
 
+        // วันเวลาโอนอ่านจากสลิปเอง (ลูกค้าไม่ต้องกรอก)
+        $slipAt = self::slipDateTime($data);
+        if ($slipAt) {
+            DB::table('db_orders')->where('id', $order->id)->update(['transfer_money_datetime' => $slipAt]);
+        }
+
         $reasons = [];
         if (abs((float) ($data['amount'] ?? 0) - (float) $order->total_price) > 0.009) {
             $reasons[] = 'ยอดในสลิป ' . ($data['amount'] ?? '-') . ' ไม่ตรงยอดออเดอร์ ' . $order->total_price;
@@ -134,6 +140,18 @@ class SalePageSlipService
             }
         }
         return $seen >= 3;
+    }
+
+    private static function slipDateTime(array $data): ?string
+    {
+        $d = (string) ($data['transDate'] ?? '');
+        $t = (string) ($data['transTime'] ?? '');
+        if (!preg_match('/^\d{8}$/', $d)) {
+            return null;
+        }
+        $t = preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $t) ? $t : '00:00:00';
+
+        return substr($d, 0, 4) . '-' . substr($d, 4, 2) . '-' . substr($d, 6, 2) . ' ' . (strlen($t) === 5 ? $t . ':00' : $t);
     }
 
     // สลิปเคยถูกใช้แล้วหรือไม่: ออเดอร์ SalePage อื่นที่ไม่ถูกปฏิเสธ หรือรายการเติม e-Wallet

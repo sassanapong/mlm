@@ -498,7 +498,7 @@
             document.getElementById('sm-title').textContent = 'ตรวจสอบสลิป ' + current;
             document.getElementById('sm-img').src = b.dataset.img;
             var m = document.getElementById('sm-meta'); m.innerHTML = '';
-            [['ผู้สั่งซื้อ', b.dataset.name], ['ยอดที่ต้องได้รับ', '฿' + b.dataset.total], ['วันเวลาที่ผู้ซื้อแจ้งโอน', b.dataset.at]].forEach(function (r) {
+            [['ผู้สั่งซื้อ', b.dataset.name], ['ยอดที่ต้องได้รับ', '฿' + b.dataset.total], ['วันเวลาโอนตามสลิป (ระบบอ่านจากสลิป)', b.dataset.at]].forEach(function (r) {
                 var d = document.createElement('div'); d.textContent = r[0] + ': ' + r[1]; m.appendChild(d); });
             if (b.dataset.auto) { var a = document.createElement('div'); a.style.cssText = 'color:#b91c1c;background:#fef2f2;border-radius:.5rem;padding:.4rem .6rem;margin-top:.3rem'; a.textContent = b.dataset.auto; m.appendChild(a); }
             modal.style.display = 'flex';

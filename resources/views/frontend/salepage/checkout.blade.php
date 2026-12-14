@@ -80,7 +80,6 @@
         </div>
         @else<div class="bank">กรุณาติดต่อผู้ขายเพื่อขอเลขที่บัญชีสำหรับโอนเงิน</div>@endif
         <label>แนบสลิป <span class="rq">*</span></label><input type="file" name="file_slip" id="slipfile" accept="image/jpeg,image/png">
-        <label>วันเวลาที่โอน <span class="rq">*</span></label><input type="datetime-local" name="transfer_at" id="slipdt" max="{{ now()->format('Y-m-d\TH:i') }}">
       </div>
     </div>
 
@@ -101,7 +100,7 @@
     const slip = document.querySelector('input[name=method]:checked').value === 'slip';
     document.getElementById('p1').classList.toggle('on', !slip); document.getElementById('p2').classList.toggle('on', slip);
     document.getElementById('slipbox').classList.toggle('show', slip);
-    document.getElementById('slipfile').required = slip; document.getElementById('slipdt').required = slip;
+    document.getElementById('slipfile').required = slip;
   }));
   $('f').addEventListener('submit', async e => {
     e.preventDefault();

@@ -142,12 +142,12 @@
   @if(!$offersDone) @include('frontend.salepage._offers') @endif
 
 
-  @if(!empty($contact) && ($contact->phone || $contact->line_id))
+  @if(!empty($contact) && $contact->hasContact())
   <div class="contact">
     <div class="c-h">{{ $contact->note ?: 'ติดต่อสอบถาม / รับราคาพิเศษ' }}</div>
     @if($contact->display_name)<div class="c-n">{{ $contact->display_name }}</div>@endif
     <div class="c-b">
-      @if($contact->phone)<a class="c-btn tel" href="tel:{{ preg_replace('/[^0-9+]/', '', $contact->phone) }}">📞 {{ $contact->phone }}</a>@endif
+      @if($contact->phoneShown())<a class="c-btn tel" href="tel:{{ preg_replace('/[^0-9+]/', '', $contact->phoneShown()) }}">📞 {{ $contact->phoneShown() }}</a>@endif
       @if($contact->lineUrl())<a class="c-btn line" href="{{ $contact->lineUrl() }}" target="_blank" rel="noopener">LINE {{ $contact->line_id }}</a>@endif
     </div>
   </div>

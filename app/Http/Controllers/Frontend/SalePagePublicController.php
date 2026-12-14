@@ -113,7 +113,6 @@ class SalePagePublicController extends Controller
         ];
         if ($method === 'slip') {
             $rules['file_slip'] = 'required|image|mimes:jpeg,jpg,png|max:5120';
-            $rules['transfer_at'] = 'required|date|before_or_equal:' . now()->addDay()->format('Y-m-d H:i');
         }
         $v = \Validator::make($rs->all(), $rules, [
             'required' => 'กรุณากรอก/เลือกข้อมูลให้ครบ',
@@ -162,7 +161,7 @@ class SalePagePublicController extends Controller
             $file = $rs->file('file_slip');
             $name = date('YmdHis') . '_' . \Illuminate\Support\Str::random(12) . '.' . $file->extension();
             $file->move(public_path($dir), $name);
-            $slip = ['file_slip' => $dir . '/' . $name, 'transfer_at' => date('Y-m-d H:i:s', strtotime($rs->transfer_at))];
+            $slip = ['file_slip' => $dir . '/' . $name];
         }
 
         $res = SalePageOrderService::create($page, (int) $rs->offer, $buyer, $method, $ref, $slip, ['src' => session('sp_src_' . $page->id)]);

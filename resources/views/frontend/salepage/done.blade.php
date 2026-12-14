@@ -48,11 +48,11 @@
       @if($addr) ต.{{ $addr->tambon_name }} อ.{{ $addr->district_name }} จ.{{ $addr->province_name }}@endif {{ $order->zipcode }}
     </div>
   </div>
-  @if($contact && ($contact->phone || $contact->line_id))
+  @if($contact && $contact->hasContact())
   <div class="card" style="text-align:center">
     <div style="font-size:.85rem;color:#6b5f84">ติดต่อสอบถามเรื่องออเดอร์</div>
     <div style="font-weight:800;color:var(--pu);margin:.15rem 0 .5rem">{{ $contact->display_name }}</div>
-    @if($contact->phone)<a class="btn" style="margin-bottom:.5rem" href="tel:{{ preg_replace('/[^0-9+]/', '', $contact->phone) }}">📞 {{ $contact->phone }}</a>@endif
+    @if($contact->phoneShown())<a class="btn" style="margin-bottom:.5rem" href="tel:{{ preg_replace('/[^0-9+]/', '', $contact->phoneShown()) }}">📞 {{ $contact->phoneShown() }}</a>@endif
     @if($contact->lineUrl())<a class="btn" style="background:#06c755" href="{{ $contact->lineUrl() }}" target="_blank" rel="noopener">LINE {{ $contact->line_id }}</a>@endif
   </div>
   @endif

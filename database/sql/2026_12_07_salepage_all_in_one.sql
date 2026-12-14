@@ -119,3 +119,12 @@ CREATE TABLE IF NOT EXISTS `salepage_link_visits` (
   KEY `salepage_link_visits_salepage_id_index` (`salepage_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_07_000001_create_salepage_link_visits_table' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_07_000001_create_salepage_link_visits_table');
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'salepage_affiliates' AND COLUMN_NAME = 'show_phone') = 0, "ALTER TABLE `salepage_affiliates` ADD COLUMN `show_phone` TINYINT(1) NOT NULL DEFAULT 1 AFTER `phone`", "SELECT 1");
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'salepage_affiliates' AND COLUMN_NAME = 'line_url') = 0, "ALTER TABLE `salepage_affiliates` ADD COLUMN `line_url` VARCHAR(255) NULL DEFAULT NULL AFTER `line_id`", "SELECT 1");
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
+INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_11_000001_add_show_phone_line_url_to_salepage_affiliates' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_11_000001_add_show_phone_line_url_to_salepage_affiliates');

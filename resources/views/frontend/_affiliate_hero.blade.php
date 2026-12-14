@@ -63,9 +63,11 @@
           <div><label>ชื่อที่แสดง</label><input name="display_name" maxlength="100" value="{{ old('display_name', $form->display_name) }}"></div>
           <div><label>เบอร์โทรติดต่อ</label><input name="phone" maxlength="10" inputmode="numeric" pattern="[0-9]{9,10}" title="ตัวเลข 9-10 หลัก" autocomplete="tel" oninput="this.value=this.value.replace(/\D/g,'').slice(0,10)" value="{{ preg_replace('/\D/', '', (string) old('phone', $form->phone)) }}"></div>
           <div><label>LINE ID</label><input name="line_id" maxlength="60" placeholder="เช่น @mdkshop" value="{{ old('line_id', $form->line_id) }}"></div>
+          <div><label>ลิงก์ LINE</label><input name="line_url" type="url" maxlength="255" placeholder="https://line.me/ti/p/... หรือ https://lin.ee/..." value="{{ old('line_url', $form->line_url) }}"></div>
           <div><label>ข้อความ</label><input name="note" maxlength="150" value="{{ old('note', $form->note) }}"></div>
         </div>
         <div class="afx-ct-f">
+          <label class="afx-sw"><input type="checkbox" name="show_phone" value="1" {{ old('show_phone', $form->show_phone ?? 1) ? 'checked' : '' }}> แสดงเบอร์โทร</label>
           <label class="afx-sw"><input type="checkbox" name="is_active" value="1" {{ old('is_active', $form->is_active) ? 'checked' : '' }}> แสดงข้อมูลติดต่อที่หน้าขาย</label>
           <button class="afx-btn gold">บันทึก</button>
         </div>

@@ -18,7 +18,7 @@ class SalePageAffiliate extends Model
         }
         $row = static::where('user_name', $ref)->first();
         if ($row) {
-            return $row->is_active ? $row : null;
+            return ($row->is_active && $row->hasContact()) ? $row : null;
         }
         $c = \DB::table('customers')->where('user_name', $ref)->first(['name', 'last_name', 'phone', 'line_id']);
         if (!$c) {
@@ -35,12 +35,29 @@ class SalePageAffiliate extends Model
             'is_active' => 1,
         ]);
 
-        return ($default->phone || $default->lineUrl()) ? $default : null;
+        return $default->hasContact() ? $default : null;
     }
 
-    // ลิงก์ LINE จาก line_id ที่ผ่านการตรวจรูปแบบแล้ว (@official หรือ id ส่วนตัว)
+    // เบอร์โทรที่จะแสดง: ปิดแสดงเบอร์ (show_phone = 0) หรือไม่มีเบอร์ = ไม่แสดง (ยังไม่เคยตั้งค่า = แสดง)
+    public function phoneShown(): ?string
+    {
+        $show = $this->show_phone === null ? true : (bool) $this->show_phone;
+
+        return ($show && $this->phone) ? $this->phone : null;
+    }
+
+    public function hasContact(): bool
+    {
+        return (bool) ($this->phoneShown() || $this->lineUrl());
+    }
+
+    // ลิงก์ LINE: ใช้ line_url ที่สมาชิกใส่ (เฉพาะ https ของ line.me / lin.ee) ถ้าไม่มีใช้ line_id (@official หรือ id ส่วนตัว)
     public function lineUrl(): ?string
     {
+        $url = trim((string) $this->line_url);
+        if ($url !== '' && preg_match('~^https://(?:line\.me|lin\.ee|page\.line\.me|liff\.line\.me)/[^\s<>"\']*$~i', $url)) {
+            return $url;
+        }
         $id = (string) $this->line_id;
         if ($id === '' || !preg_match('/^@?[A-Za-z0-9._-]{1,59}$/', $id)) {
             return null;
