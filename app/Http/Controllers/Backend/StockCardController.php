@@ -17,6 +17,19 @@ use Yajra\DataTables\Facades\DataTables;
 
 class StockCardController extends Controller
 {
+    /**
+     * Lot ที่ไม่มีวันหมดอายุ (NULL) ถูกส่งมาใน URL เป็น 01-01-1970
+     * (มาจาก date('d-m-Y', strtotime(null)) ในหน้ารายงานสต็อก) ให้ค้นด้วย whereNull แทน
+     */
+    private function applyLotExpiredDate($query, $column, $lot_expired_date)
+    {
+        $ts = $lot_expired_date ? strtotime($lot_expired_date) : false;
+        if ($ts === false || date('Y-m-d', $ts) === '1970-01-01') {
+            $query->whereNull($column);
+        } else {
+            $query->whereDate($column, date('Y-m-d', $ts));
+        }
+    }
 
 
     public function index($materials_id_fk, $branch_id_fk, $warehouse_id_fk, $lot_expired_date, $lot_number)
@@ -44,7 +57,9 @@ class StockCardController extends Controller
         $max_amt = Stock::select('amt')
             ->where('materials_id_fk', $materials_id_fk)
             ->where('lot_number', $lot_number)
-            ->whereDate('lot_expired_date', date('Y-m-d', strtotime($lot_expired_date)))
+            ->where(function ($q) use ($lot_expired_date) {
+                $this->applyLotExpiredDate($q, 'lot_expired_date', $lot_expired_date);
+            })
             ->first();
 
         $data = [
@@ -54,7 +69,7 @@ class StockCardController extends Controller
             'stock_movement' => $stock_movement,
             'lot_expired_date' => $lot_expired_date,
             'lot_number' => $lot_number,
-            'max_amt' => $max_amt['amt'],
+            'max_amt' => optional($max_amt)->amt ?? 0,
         ];
 
         return view('backend/stock/card/index', $data);
@@ -62,8 +77,6 @@ class StockCardController extends Controller
 
     public function get_stock_card(Request $request)
     {
-
-        $date = date('Y-m-d', strtotime($request->lot_expired_date));
 
 
         $data = StockMovement::select(
@@ -83,7 +96,9 @@ class StockCardController extends Controller
             ->where('db_stock_movement.branch_id_fk',  $request->branch_id_fk)
             ->where('db_stock_movement.warehouse_id_fk',  $request->warehouse_id_fk)
             ->where('db_stock_movement.lot_number',  $request->lot_number)
-            ->whereDate('db_stock_movement.lot_expired_date',  $date)
+            ->where(function ($q) use ($request) {
+                $this->applyLotExpiredDate($q, 'db_stock_movement.lot_expired_date', $request->lot_expired_date);
+            })
             // ->where('dataset_product_unit.lang_id', 1)
             // ->GroupBy('db_stock_movement.product_id_fk')
             // ->GroupBy('db_stock_movement.lot_number')
@@ -152,8 +167,10 @@ class StockCardController extends Controller
             })
             // วันที่ หมดอายุ date_in_stock แปลงเป็น d-m-y
             ->editColumn('lot_expired_date', function ($query) {
-                $time =  date('d-m-Y', strtotime($query->lot_expired_date));
-                return   $time;
+                if (!$query->lot_expired_date) {
+                    return '-';
+                }
+                return date('d-m-Y', strtotime($query->lot_expired_date));
             })
             // วันที่ หมดอายุ date_in_stock แปลงเป็น d-m-y
             ->editColumn('action_date', function ($query) {

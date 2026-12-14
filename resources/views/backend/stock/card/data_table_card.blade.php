@@ -99,7 +99,7 @@
 
                 {
                     data: "action_date",
-                    title: "วันที่รับเข้า",
+                    title: "วันที่ทำรายการ",
                     className: "table-report__action ",
                 },
                 {
