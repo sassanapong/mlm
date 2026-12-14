@@ -134,6 +134,10 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // END Promotion_help
 
     // BEGIN SalePage Setting
+    Route::get('salepage_group', 'Backend\SalePageGroupController@index')->name('salepage_group');
+    Route::post('salepage_group', 'Backend\SalePageGroupController@store')->name('salepage_group.store');
+    Route::post('salepage_group/{id}/delete', 'Backend\SalePageGroupController@destroy')->name('salepage_group.delete');
+    Route::post('salepage_group/{id}', 'Backend\SalePageGroupController@update')->name('salepage_group.update');
     Route::get('salepage_setting', 'Backend\SalePageSettingController@index')->name('salepage_setting');
     Route::get('salepage_setting/orders', function () { return redirect()->route('orders_list'); }); // หน้าเดิมรวมเข้า รายการ คำสั่งซื้อ แล้ว
     Route::post('salepage_setting/orders/{code}/approve', 'Backend\SalePageSettingController@orderApprove')->name('salepage_setting.order_approve');

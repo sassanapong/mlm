@@ -136,3 +136,23 @@ CREATE TABLE IF NOT EXISTS `salepage_settings` (
   PRIMARY KEY (`key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_14_000001_create_salepage_settings_table' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_14_000001_create_salepage_settings_table');
+CREATE TABLE IF NOT EXISTS `salepage_groups` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `category_id` INT UNSIGNED NOT NULL,
+  `name` VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sort` INT UNSIGNED NOT NULL DEFAULT 0,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NULL DEFAULT NULL,
+  `updated_at` TIMESTAMP NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `salepage_groups_category_id_index` (`category_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'salepages' AND COLUMN_NAME = 'category_id') = 0, "ALTER TABLE `salepages` ADD COLUMN `category_id` INT UNSIGNED NULL DEFAULT NULL, ADD INDEX `salepages_category_id_index` (`category_id`)", "SELECT 1");
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'salepages' AND COLUMN_NAME = 'group_id') = 0, "ALTER TABLE `salepages` ADD COLUMN `group_id` INT UNSIGNED NULL DEFAULT NULL, ADD INDEX `salepages_group_id_index` (`group_id`)", "SELECT 1");
+PREPARE st FROM @s;
+EXECUTE st;
+DEALLOCATE PREPARE st;
+INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_14_000002_create_salepage_groups_and_page_category' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_14_000002_create_salepage_groups_and_page_category');

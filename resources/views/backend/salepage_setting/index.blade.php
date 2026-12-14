@@ -38,6 +38,7 @@
     .sp-thumb { overflow:hidden; width:64px; height:64px; border-radius:.9rem; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; position:relative; }
     .sp-thumb svg { width:28px; height:28px; opacity:.95; }
     .sp-title { font-weight:600; font-size:1rem; color:#0f172a; }
+    .sp-cat { font-size:.76rem; color:#6d3fc0; margin-top:.25rem; font-weight:500; }
     .sp-title:hover { color:rgb(var(--color-primary)); }
     .sp-slug { display:inline-flex; align-items:center; gap:.3rem; margin-top:.3rem; font-size:.78rem; color:#64748b; background:#f1f5f9; border-radius:.4rem; padding:.1rem .5rem; font-family:ui-monospace,monospace; }
     .sp-sub { font-size:.76rem; color:#94a3b8; margin-top:.35rem; display:flex; gap:.9rem; flex-wrap:wrap; }
@@ -117,7 +118,7 @@
             <button type="button" class="st-tab" data-s="{{ $k }}">{{ $v }}<small>{{ $count[$k] ?? 0 }}</small></button>
             @endforeach
         </div>
-        <div class="search"><i data-lucide="search"></i><input type="text" id="q" class="form-control" placeholder="ค้นหาชื่อ หรือ slug..."></div>
+        <div class="search"><i data-lucide="search"></i><input type="text" id="q" class="form-control" placeholder="ค้นหาชื่อ slug หมวด หรือกลุ่ม..."></div>
     </div>
     <div class="cols"><div>SalePage</div><div class="nums"><div>เซตโปร</div><div>เข้าชม</div><div>ออเดอร์</div><div>Conv.</div></div><div></div></div>
     <div id="list">
@@ -128,11 +129,12 @@
             $conv = $p['visits'] > 0 ? round($p['orders'] / $p['visits'] * 100, 1) . '%' : '–';
             $dim = $p['visits'] == 0 ? 'dim' : '';
         @endphp
-        <div class="sp-row" data-s="{{ $p['status'] }}" data-text="{{ mb_strtolower($p['name'] . ' ' . $p['slug']) }}">
+        <div class="sp-row" data-s="{{ $p['status'] }}" data-text="{{ mb_strtolower($p['name'] . ' ' . $p['slug'] . ' ' . ($p['cat'] ?? '') . ' ' . ($p['grp'] ?? '')) }}">
             <div class="sp-main">
                 <div class="sp-thumb" style="background: {{ $grad[$p['status']] }}">@if (!empty($p['og_image']))<img src="{{ $p['og_image'] }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit">@else<i data-lucide="layout-template"></i>@endif</div>
                 <div class="min-w-0">
                     <div><a href="{{ route('salepage_setting.edit', $p['id']) }}" class="sp-title">{{ $p['name'] }}</a><span class="sp-badge {{ $p['status'] }}">{{ $label[$p['status']] }}</span></div>
+                    @if($p['cat'] || $p['grp'])<div class="sp-cat">{{ $p['cat'] ?: '' }}@if($p['cat'] && $p['grp']) › @endif{{ $p['grp'] ?: '' }}</div>@endif
                     <div class="sp-slug"><i data-lucide="link" style="width:12px;height:12px"></i>/sp/{{ $p['slug'] }}</div>
                     <div class="sp-sub"><span><i data-lucide="calendar"></i>{{ $range }}</span><span><i data-lucide="clock"></i>แก้ไข {{ $p['updated'] }}</span></div>
                 </div>

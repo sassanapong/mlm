@@ -13,6 +13,14 @@ class SalePageService
     // สินค้าที่นำมาทำเซต SalePage ได้: เปิดขาย + มีราคาปลีก (products_cost.selling_price ของ business_location 1)
     // ตัดสินค้าที่มีกติกาเฉพาะสมาชิกออก เพราะผู้ซื้อจาก SalePage ไม่ใช่สมาชิกและไม่ผ่านการตรวจสิทธิ์เหล่านี้:
     //  - โปรอัพ STAR (products.promo_type)  - โปรสินค้า $ (ชื่อขึ้นต้น $)  - หมวดที่ตั้งสิทธิ์/จำกัดจำนวน (dataset_categories)
+    // หมวดสินค้าจาก Dataset (dataset_categories) ที่เปิดใช้งาน ภาษาไทย
+    public static function categories(): array
+    {
+        return DB::table('dataset_categories')->where('lang_id', 1)->where('status', 1)->whereNull('deleted_at')
+            ->orderBy('category_id')->get(['category_id as id', 'category_name as name'])
+            ->map(function ($r) { return ['id' => (int) $r->id, 'name' => $r->name]; })->all();
+    }
+
     public static function products()
     {
         $restricted = \App\Services\CategoryAccessService::restrictedCategories()->keys()->all();

@@ -1,9 +1,20 @@
 @php
     $afMe = Auth::guard('c_user')->user();
     $afRef = $afMe->user_name;
-    $afLinks = collect($spPages ?? [])->map(function ($p) use ($afRef) {
-        return ['id' => $p->id, 'name' => $p->name, 'img' => $p->og_image ? url($p->og_image) : null, 'url' => url('/sp/' . $p->slug) . '?ref=' . rawurlencode($afRef)];
+    // หมวดสินค้า (Dataset) > กลุ่มย่อย ของแต่ละ SalePage ไว้กรองตอนเลือกแชร์ (กลุ่มที่ปิดใช้งาน = ไม่จัดกลุ่ม)
+    $afCatNames = collect(\App\Support\SalePageService::categories())->pluck('name', 'id');
+    $afGrp = \App\SalePageGroup::where('is_active', 1)->get()->keyBy('id');
+    $afLinks = collect($spPages ?? [])->map(function ($p) use ($afRef, $afCatNames, $afGrp) {
+        $g = $p->group_id ? $afGrp->get($p->group_id) : null;
+        $cid = $p->category_id && $afCatNames->has($p->category_id) ? (int) $p->category_id : 0;
+        return ['id' => $p->id, 'name' => $p->name, 'img' => $p->og_image ? url($p->og_image) : null, 'url' => url('/sp/' . $p->slug) . '?ref=' . rawurlencode($afRef),
+            'cat' => $cid, 'catName' => $cid ? $afCatNames[$cid] : 'อื่นๆ',
+            'grp' => ($g && (int) $g->category_id === $cid) ? (int) $g->id : 0, 'grpName' => ($g && (int) $g->category_id === $cid) ? $g->name : 'ไม่จัดกลุ่ม'];
     })->values();
+    $afHasCats = $afLinks->contains(function ($l) { return $l['cat'] || $l['grp']; });
+    $afCats = $afLinks->groupBy('cat')->map(function ($ls, $cid) {
+        return ['id' => (int) $cid, 'name' => $ls->first()['catName'], 'groups' => $ls->groupBy('grp')->map(function ($gs, $gid) { return ['id' => (int) $gid, 'name' => $gs->first()['grpName']]; })->values()];
+    })->sortBy(function ($c) { return $c['id'] === 0 ? PHP_INT_MAX : $c['id']; })->values();
     $afFirst = $afLinks->first();
 @endphp
 <style>
@@ -19,6 +30,10 @@
   .afx-steps li { background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14); border-radius:999px; padding:.3rem .8rem; font-size:.78rem; color:#efe7fb; }
   .afx-box { background:rgba(255,255,255,.08); border:1px solid rgba(232,184,90,.4); border-radius:14px; padding:1rem; backdrop-filter:blur(2px); }
   .afx-box label { font-size:.78rem; color:#e8b85a; font-weight:600; margin-bottom:.35rem; display:block; }
+  .afx-chips { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 .55rem; }
+  .afx-chip { border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.07); color:#efe7fb; border-radius:999px; padding:.22rem .75rem; font-size:.76rem; cursor:pointer; }
+  .afx-chip[aria-pressed="true"] { background:#e8b85a; border-color:#e8b85a; color:#2a1747; font-weight:700; }
+  .afx-card[hidden] { display:none !important; }
   .afx-pick { display:flex; gap:.6rem; overflow-x:auto; padding-bottom:.4rem; margin-bottom:.6rem; scrollbar-width:thin; }
   .afx-card { flex:0 0 132px; text-align:left; background:rgba(0,0,0,.28); border:1.5px solid rgba(255,255,255,.18); border-radius:12px; padding:.4rem; color:#efe7fb; cursor:pointer; font-size:.76rem; line-height:1.35; }
   .afx-card img, .afx-noimg { display:block; width:100%; aspect-ratio:16/10; object-fit:cover; border-radius:8px; background:#2a1747; margin-bottom:.35rem; }
@@ -77,9 +92,13 @@
       @if($afFirst)
         @if($afLinks->count() > 1)
           <label>เลือกสินค้าที่ต้องการแชร์</label>
+          @if($afHasCats)
+            <div class="afx-chips" id="afxCats"><button type="button" class="afx-chip" data-c="all" aria-pressed="true">ทุกหมวด</button>@foreach($afCats as $c)<button type="button" class="afx-chip" data-c="{{ $c['id'] }}" aria-pressed="false">{{ $c['name'] }}</button>@endforeach</div>
+            <div class="afx-chips" id="afxGrps" style="display:none"></div>
+          @endif
           <div class="afx-pick" id="afxPick" role="radiogroup">
             @foreach($afLinks as $i => $l)
-              <button type="button" class="afx-card" role="radio" data-i="{{ $i }}" aria-checked="{{ $i === 0 ? 'true' : 'false' }}">
+              <button type="button" class="afx-card" role="radio" data-i="{{ $i }}" data-cat="{{ $l['cat'] }}" data-grp="{{ $l['grp'] }}" aria-checked="{{ $i === 0 ? 'true' : 'false' }}">
                 @if($l['img'])<img src="{{ $l['img'] }}" alt="">@else<span class="afx-noimg"></span>@endif
                 <span>{{ $l['name'] }}</span>
               </button>
@@ -123,6 +142,32 @@
     document.getElementById('afxQr').src = qrBase + '/' + l.id;
     document.getElementById('afxLine').href = 'https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(withSrc(l.url, 'line'));
     document.getElementById('afxFb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(withSrc(l.url, 'facebook'));
+  }
+  var cats = @json($afCats), catEl = document.getElementById('afxCats'), grpEl = document.getElementById('afxGrps'), selCat = 'all', selGrp = 'all';
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function applyFilter() {
+    var first = null;
+    pick.querySelectorAll('.afx-card').forEach(function (c) {
+      var ok = (selCat === 'all' || c.dataset.cat === String(selCat)) && (selGrp === 'all' || c.dataset.grp === String(selGrp));
+      c.hidden = !ok; if (ok && !first) first = c; });
+    var cur2 = pick.querySelector('.afx-card[aria-checked="true"]');
+    if (first && (!cur2 || cur2.hidden)) first.click();
+  }
+  if (catEl) {
+    catEl.addEventListener('click', function (e) {
+      var b = e.target.closest('.afx-chip'); if (!b) return;
+      catEl.querySelectorAll('.afx-chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      selCat = b.dataset.c; selGrp = 'all';
+      var c = cats.filter(function (x) { return String(x.id) === String(selCat); })[0];
+      if (c && c.groups.length > 1 || (c && c.groups.length === 1 && c.groups[0].id !== 0)) {
+        grpEl.style.display = ''; grpEl.innerHTML = '<button type="button" class="afx-chip" data-g="all" aria-pressed="true">ทุกกลุ่ม</button>' +
+          c.groups.map(function (g) { return '<button type="button" class="afx-chip" data-g="' + g.id + '" aria-pressed="false">' + esc(g.name) + '</button>'; }).join('');
+      } else { grpEl.style.display = 'none'; grpEl.innerHTML = ''; }
+      applyFilter(); });
+    grpEl.addEventListener('click', function (e) {
+      var b = e.target.closest('.afx-chip'); if (!b) return;
+      grpEl.querySelectorAll('.afx-chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      selGrp = b.dataset.g; applyFilter(); });
   }
   if (pick) pick.addEventListener('click', function (e) {
     var b = e.target.closest('.afx-card'); if (!b) return; idx = +b.dataset.i;

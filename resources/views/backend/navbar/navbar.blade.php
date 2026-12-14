@@ -55,10 +55,27 @@
         {{-- END ระบบสมาชิก --}}
         {{-- BEGIN SalePage Setting (MOCKUP) --}}
         <li>
-            <a href="{{ route('salepage_setting') }}" class="side-menu {{ request()->routeIs('salepage_setting*') ? 'side-menu--active' : '' }}">
+            <a href="javascript:;" class="side-menu ">
                 <div class="side-menu__icon"> <i data-lucide="layout-template" class="menu__sub-icon"></i> </div>
-                <div class="side-menu__title"> SalePage Setting </div>
+                <div class="side-menu__title">
+                    SalePage Setting
+                    <div class="side-menu__sub-icon transform rotate-180"> <i data-lucide="chevron-down"></i> </div>
+                </div>
             </a>
+            <ul class="side-menu__sub-icon ml-4">
+                <li>
+                    <a href="{{ route('salepage_setting') }}" class="side-menu {{ request()->routeIs('salepage_setting*') ? 'side-menu--active' : '' }}">
+                        <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
+                        <div class="side-menu__title"> รายการ SalePage </div>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('salepage_group') }}" class="side-menu {{ request()->routeIs('salepage_group*') ? 'side-menu--active' : '' }}">
+                        <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
+                        <div class="side-menu__title"> กลุ่มย่อย (หมวด &gt; กลุ่ม) </div>
+                    </a>
+                </li>
+            </ul>
         </li>
         {{-- END SalePage Setting --}}
         <li class="side-nav__devider my-6"></li>

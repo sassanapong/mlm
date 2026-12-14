@@ -108,6 +108,13 @@
                         <div class="flex"><span class="px-3 py-2 bg-slate-100 border rounded-l text-slate-500">/sp/</span>
                             <input type="text" class="form-control rounded-l-none" id="f-slug" maxlength="100" placeholder="peem-coffee-plus"></div>
                         <div class="text-xs text-slate-500 mt-1" id="slugNote">ใช้ได้เฉพาะ a-z 0-9 และขีดกลาง (-)</div>
+                        <div class="grid grid-cols-2 gap-4 mt-4">
+                            <div><label class="form-label">หมวดสินค้า <span class="text-slate-400 text-xs">(จาก Dataset)</span></label>
+                                <select class="form-select" id="f-cat"><option value="">— ไม่ระบุ —</option>@foreach($categories as $c)<option value="{{ $c['id'] }}">{{ $c['name'] }}</option>@endforeach</select></div>
+                            <div><label class="form-label">กลุ่มย่อย <span class="text-slate-400 text-xs">(sub lv 2)</span></label>
+                                <select class="form-select" id="f-grp"><option value="">— ไม่ระบุ —</option></select></div>
+                        </div>
+                        <div class="text-xs text-slate-500 mt-1">เพิ่ม/แก้กลุ่มย่อยได้ที่เมนู SalePage Setting &gt; กลุ่มย่อย</div>
                         <label class="form-label mt-4">ข้อความบนปุ่ม CTA (มุมขวาบนของหน้า)</label>
                         <input type="text" class="form-control" id="f-cta" maxlength="50" value="ดูโปรโมชัน">
                         <div class="grid grid-cols-2 gap-4 mt-4">
@@ -186,6 +193,13 @@
 <script>
 const PRODUCTS = @json($products);
 const INITIAL = @json($initial);
+const GROUPS = @json($groups);
+function fillGroups(sel){
+  const cat = parseInt(document.getElementById('f-cat').value) || 0, el = document.getElementById('f-grp');
+  el.innerHTML = '<option value="">— ไม่ระบุ —</option>' + GROUPS.filter(g => g.category_id === cat).map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  el.disabled = !cat; el.value = sel && GROUPS.some(g => g.id === sel && g.category_id === cat) ? sel : '';
+}
+document.getElementById('f-cat').addEventListener('change', () => fillGroups(null));
 const SAVE_URL = @json($mode === 'create' ? route('salepage_setting.store') : route('salepage_setting.update', $page['id']));
 const UPLOAD_URL = @json(route('salepage_setting.upload'));
 const UPLOAD_VIDEO_URL = @json(route('salepage_setting.upload_video'));
@@ -448,6 +462,7 @@ async function saveForm(kind){
   const status = kind === 'active' ? 'active' : (PUBLISHED ? 'inactive' : 'draft');
   const body = {
     name: document.getElementById('f-name').value.trim(), slug: document.getElementById('f-slug').value.trim(), status,
+    category_id: document.getElementById('f-cat').value || null, group_id: document.getElementById('f-grp').value || null,
     cta: document.getElementById('f-cta').value.trim(), og_title: document.getElementById('f-ogtitle').value.trim(), og_image: OG,
     start_at: document.getElementById('f-start').value || null, end_at: document.getElementById('f-end').value || null,
     blocks: blocksData(),
@@ -473,6 +488,7 @@ document.querySelectorAll('.sp-tab').forEach(t=>t.addEventListener('click',()=>{
 if (INITIAL) {
   document.getElementById('f-name').value = INITIAL.name;
   document.getElementById('f-slug').value = INITIAL.slug;
+  document.getElementById('f-cat').value = INITIAL.category_id || ''; fillGroups(INITIAL.group_id);
   document.getElementById('f-cta').value = INITIAL.cta || 'ดูโปรโมชัน';
   document.getElementById('f-ogtitle').value = INITIAL.og_title || '';
   document.getElementById('f-start').value = INITIAL.start_at || '';
@@ -482,6 +498,7 @@ if (INITIAL) {
   INITIAL.blocks.forEach(b => addBlock(b.type, b));
   INITIAL.offers.forEach(o => addOffer(o));
 } else {
+  fillGroups(null);
   // หน้าใหม่เริ่มจากเซตสินค้าอย่างเดียวได้ — เนื้อหา (วิดีโอ/ข้อความ/สไลด์) เพิ่มเองเมื่อต้องการ
   if (PRODUCTS.length) addOffer();
 }

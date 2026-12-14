@@ -29,17 +29,26 @@ class SalePageSettingController extends Controller
         $orders = DB::table('db_orders')->where('order_source', 'salepage')->whereNull('deleted_at')
             ->select('salepage_id', DB::raw('COUNT(*) as c'))->groupBy('salepage_id')->pluck('c', 'salepage_id');
 
+        $catNames = collect(SalePageService::categories())->pluck('name', 'id')->all();
+        $grpNames = \App\SalePageGroup::pluck('name', 'id')->all();
+
         $pages = SalePage::withCount(['offers' => function ($q) { $q->where('is_active', 1); }])
-            ->orderBy('id', 'desc')->get()->map(function ($p) use ($orders) {
+            ->orderBy('id', 'desc')->get()->map(function ($p) use ($orders, $catNames, $grpNames) {
                 return [
                     'id' => $p->id, 'og_image' => SalePageService::cleanImage((string) $p->og_image), 'name' => $p->name, 'slug' => $p->slug, 'status' => $p->displayStatus(),
                     'offers' => $p->offers_count, 'start' => $this->fmt($p->start_at), 'end' => $this->fmt($p->end_at),
+                    'cat' => $p->category_id ? ($catNames[$p->category_id] ?? null) : null, 'grp' => $p->group_id ? ($grpNames[$p->group_id] ?? null) : null,
                     'visits' => (int) $p->visit_count, 'orders' => (int) ($orders[$p->id] ?? 0),
                     'updated' => $p->updated_at ? $p->updated_at->format('d/m/') . ($p->updated_at->year + 543) . ' ' . $p->updated_at->format('H:i') : '-',
                 ];
             })->all();
 
         return view('backend/salepage_setting/index', ['pages' => $pages, 'systemOn' => \App\Support\SalePageSystem::enabled()]);
+    }
+
+    private function groupOptions(): array
+    {
+        return \App\SalePageGroup::where('is_active', 1)->orderBy('sort')->orderBy('id')->get(['id', 'category_id', 'name'])->toArray();
     }
 
     // เปิด/ปิดทั้งระบบ SalePage (ปิด = หน้าบ้านไม่แสดงทั้งระบบ)
@@ -56,6 +65,7 @@ class SalePageSettingController extends Controller
     {
         return view('backend/salepage_setting/form', [
             'mode' => 'create', 'page' => null, 'products' => SalePageService::products(), 'initial' => null,
+            'categories' => SalePageService::categories(), 'groups' => $this->groupOptions(),
         ]);
     }
 
@@ -67,6 +77,7 @@ class SalePageSettingController extends Controller
             'id' => $page->id,
             'name' => $page->name, 'slug' => $page->slug, 'status' => $page->status, 'cta' => $page->cta_text,
             'og_title' => $page->og_title, 'og_image' => $page->og_image,
+            'category_id' => $page->category_id, 'group_id' => $page->group_id,
             'start_at' => optional($page->start_at)->format('Y-m-d'), 'end_at' => optional($page->end_at)->format('Y-m-d'),
             'published' => (bool) $page->published_at,
             'blocks' => $page->blocks->map(function ($b) { return ['type' => $b->type] + $b->data_array; })->values(),
@@ -82,6 +93,7 @@ class SalePageSettingController extends Controller
             'mode' => 'edit',
             'page' => ['id' => $page->id, 'name' => $page->name, 'slug' => $page->slug, 'status' => $page->status],
             'products' => SalePageService::products(), 'initial' => $initial,
+            'categories' => SalePageService::categories(), 'groups' => $this->groupOptions(),
         ]);
     }
 
@@ -313,16 +325,30 @@ class SalePageSettingController extends Controller
             $errors[] = 'ต้องมีเซตโปรโมชันที่เปิดแสดงอย่างน้อย 1 เซตก่อนเปิดใช้งาน';
         }
 
+        // หมวดสินค้า (Dataset) และกลุ่มย่อย (sub lv 2) — ไม่เลือกก็ได้; กลุ่มต้องอยู่ในหมวดที่เลือก
+        $categoryId = (int) ($d['category_id'] ?? 0) ?: null;
+        $groupId = (int) ($d['group_id'] ?? 0) ?: null;
+        if ($categoryId && !collect(SalePageService::categories())->pluck('id')->contains($categoryId)) {
+            $errors[] = 'ไม่พบหมวดสินค้าที่เลือก';
+        }
+        if ($groupId) {
+            $grp = \App\SalePageGroup::find($groupId);
+            if (!$grp || (int) $grp->category_id !== (int) $categoryId) {
+                $errors[] = 'กลุ่มย่อยที่เลือกไม่ได้อยู่ในหมวดนี้';
+            }
+        }
+
         if ($errors) {
             return response()->json(['ok' => false, 'message' => implode("\n", array_unique($errors))], 422);
         }
 
         $ogImage = SalePageService::cleanImage($d['og_image'] ?? '');
 
+
         // วิดีโอที่อัปโหลดไว้ในหน้านี้ก่อนบันทึก (ไว้ลบไฟล์ที่ถูกเอาออก)
         $oldVideos = $page ? $this->pageVideos($page->id) : [];
 
-        $saved = DB::transaction(function () use ($page, $name, $slug, $status, $d, $start, $end, $ogImage, $blocks, $offers) {
+        $saved = DB::transaction(function () use ($page, $name, $slug, $status, $d, $start, $end, $ogImage, $blocks, $offers, $categoryId, $groupId) {
             $isNew = !$page;
             $page = $page ?: new SalePage();
             $page->name = $name;
@@ -331,6 +357,8 @@ class SalePageSettingController extends Controller
             $page->cta_text = mb_substr(trim((string) ($d['cta'] ?? '')) ?: 'ดูโปรโมชัน', 0, 50);
             $page->og_title = mb_substr(trim((string) ($d['og_title'] ?? '')), 0, 150) ?: null;
             $page->og_image = $ogImage;
+            $page->category_id = $categoryId;
+            $page->group_id = $groupId;
             $page->start_at = $start ? $start->startOfDay() : null;
             $page->end_at = $end ? $end->endOfDay() : null;
             if ($status === 'active' && !$page->published_at) {
