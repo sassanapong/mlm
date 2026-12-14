@@ -22,9 +22,9 @@ class SalePageGroupController extends Controller
         $categories = SalePageService::categories();
         $groups = SalePageGroup::orderBy('sort')->orderBy('id')->get()->groupBy('category_id');
         $pages = SalePage::select('id', 'name', 'slug', 'status', 'category_id', 'group_id')->orderBy('id')->get()->groupBy('group_id');
-        $noGroup = SalePage::whereNull('group_id')->count();
+        $ungrouped = SalePage::whereNull('group_id')->select('id', 'name', 'status', 'category_id')->orderBy('id')->get();
 
-        return view('backend/salepage_setting/groups', compact('categories', 'groups', 'pages', 'noGroup'));
+        return view('backend/salepage_setting/groups', compact('categories', 'groups', 'pages', 'ungrouped') + ['totalGroups' => SalePageGroup::count(), 'grouped' => SalePage::whereNotNull('group_id')->count()]);
     }
 
     private function validCategory($id): bool
