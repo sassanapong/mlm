@@ -14,6 +14,7 @@
   .afs { margin-top:1rem; }
   .afs-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.8rem; }
   .afs-head h4 { margin:0; font-size:1.15rem; font-weight:800; color:#2a1747; }
+  #afsStats { scroll-margin-top:84px; }
   .afs-seg { display:inline-flex; background:#efe9f8; border-radius:999px; padding:.2rem; gap:.1rem; }
   .afs-seg a { padding:.3rem .85rem; border-radius:999px; font-size:.8rem; color:#5b4a78; text-decoration:none; font-weight:600; }
   .afs-seg a.on { background:#3b1f63; color:#fff; }
@@ -23,7 +24,7 @@
   .afs-chk-t { flex:1; min-width:0; } .afs-chk-t b { display:block; color:#2a1747; font-size:.95rem; } .afs-chk-t small { color:#7a6a94; font-size:.76rem; }
   .afs-chk-go { background:#3b1f63; color:#fff; border-radius:999px; padding:.4rem 1rem; font-size:.8rem; font-weight:700; white-space:nowrap; }
   @media (max-width:575.98px){ .afs-chk-go{display:none;} }
-  .afs-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; }
+  .afs-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:.8rem; }
   .afs-card { background:#fff; border-radius:14px; padding:1rem 1.1rem; border:1px solid #eadff7; box-shadow:0 6px 16px -12px rgba(59,31,99,.5); }
   .afs-card small { color:#7a6a94; font-size:.78rem; display:block; }
   .afs-card b { display:block; font-size:1.55rem; line-height:1.25; color:#3b1f63; margin-top:.2rem; }
@@ -51,12 +52,12 @@
   .afs-meter { height:6px; background:#e3f5e9; border-radius:99px; margin-top:.3rem; max-width:220px; } .afs-meter i { display:block; height:100%; background:linear-gradient(90deg,#16a34a,#4ade80); border-radius:99px; }
   .afs-empty { padding:1.4rem 0; text-align:center; color:#9a8db3; font-size:.86rem; }
   .afs-scroll { overflow-x:auto; }
-  @media (max-width:991.98px){ .afs-cards{grid-template-columns:1fr 1fr;} .afs-grid{grid-template-columns:1fr;} }
+  @media (max-width:991.98px){ .afs-cards{grid-template-columns:1fr 1fr;} .afs-cards .afs-card:last-child{grid-column:1/-1;} .afs-grid{grid-template-columns:1fr;} }
 </style>
-<div class="afs">
+<div class="afs" id="afsStats">
   <div class="afs-head">
     <h4>ข้อมูลของฉัน</h4>
-    <div class="afs-seg">@foreach($ranges as $k => $label)<a href="{{ route('salepage_affiliate', ['range' => $k]) }}" class="{{ $range === (string) $k ? 'on' : '' }}">{{ $label }}</a>@endforeach</div>
+    <div class="afs-seg">@foreach($ranges as $k => $label)<a href="{{ route('salepage_affiliate', ['range' => $k]) }}#afsStats" class="{{ $range === (string) $k ? 'on' : '' }}">{{ $label }}</a>@endforeach</div>
   </div>
 
   <a class="afs-chk" href="{{ route('salepage_track') }}">
@@ -66,10 +67,9 @@
   </a>
 
   <div class="afs-cards">
-    <div class="afs-card"><small>คำสั่งซื้อจากลิงก์ของฉัน</small><b>{{ number_format($stat->orders ?? 0) }}<span>ออเดอร์</span></b></div>
     <div class="afs-card gold"><small>ยอดขายที่ชำระแล้ว</small><b>฿{{ number_format($stat->paid_total ?? 0) }}<span>{{ number_format($stat->paid_orders ?? 0) }} ออเดอร์</span></b></div>
-    <div class="afs-card"><small>รอชำระ / รอตรวจสลิป</small><b>{{ number_format($stat->waiting ?? 0) }}<span>ออเดอร์</span></b></div>
-    <div class="afs-card gold"><small>โบนัส Fast Start ที่ได้รับ</small><b>฿{{ number_format($fsTotal->net ?? 0, 2) }}<span>{{ number_format($fsTotal->n ?? 0) }} ออเดอร์</span></b><small style="margin-top:.2rem">สุทธิหลังหักภาษี 3% (ก่อนภาษี ฿{{ number_format($fsTotal->gross ?? 0, 2) }})</small></div>
+    <div class="afs-card gold"><small>โบนัส</small><b>฿{{ number_format($fsRange->net ?? 0, 2) }}<span>{{ number_format($fsRange->n ?? 0) }} รายการ</span></b></div>
+    <div class="afs-card gold"><small>รายได้สะสม</small><b>฿{{ number_format($fsAll->net ?? 0, 2) }}<span>{{ number_format($fsAll->n ?? 0) }} รายการ</span></b></div>
   </div>
 
   <div class="afs-grid">
@@ -243,4 +243,18 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   $('#afsOrders tbody').on('click', 'tr.afs-row', function () { var o = rows[$(this).data('k')]; if (o) showOrder(o); });
 });
+</script>
+<script>
+(function () {
+  // กดเลือกช่วงเวลาแล้วหน้าโหลดใหม่ — จำตำแหน่งเลื่อนไว้ ไม่ให้เด้งขึ้นด้านบน
+  var k = 'afsScrollY';
+  document.querySelectorAll('.afs-seg a').forEach(function (a) {
+    a.addEventListener('click', function () { try { sessionStorage.setItem(k, String(window.scrollY)); } catch (e) {} });
+  });
+  var y = null; try { y = sessionStorage.getItem(k); sessionStorage.removeItem(k); } catch (e) {}
+  if (y !== null) {
+    var go = function () { window.scrollTo(0, parseInt(y, 10) || 0); };
+    go(); window.addEventListener('load', function () { go(); setTimeout(go, 60); });
+  }
+})();
 </script>

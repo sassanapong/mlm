@@ -40,7 +40,7 @@ class SalePageAffiliateController extends Controller
     private function stats($ref, $range)
     {
         $ranges = ['7' => '7 วัน', '30' => '30 วัน', 'month' => 'เดือนนี้', 'all' => 'ทั้งหมด'];
-        $range = isset($ranges[$range]) ? $range : 'all';
+        $range = isset($ranges[$range]) ? (string) $range : '7';
         $from = null;
         if ($range === '7' || $range === '30') {
             $from = now()->subDays((int) $range)->startOfDay();
@@ -66,9 +66,16 @@ class SalePageAffiliateController extends Controller
         $fsRows = \DB::table('report_bonus_register')->where('user_name', $ref)->where('type', 'jangpv')
             ->whereIn('code_order', $orders->pluck('code_order'))
             ->get(['code_order', 'g', 'percen', 'bonus_full', 'bonus', 'remark_transfer'])->keyBy('code_order');
-        $fsTotal = \DB::table('report_bonus_register')->where('user_name', $ref)->where('type', 'jangpv')
-            ->whereIn('code_order', (clone $mine)->select('code_order'))
-            ->selectRaw('coalesce(sum(bonus),0) as net, coalesce(sum(bonus_full),0) as gross, count(*) as n')->first();
+        // โบนัส Fast Start ที่ฉันได้จากออเดอร์ SalePage ทุกใบ (รวมที่ได้ในฐานะอัปไลน์ของคนแชร์)
+        //  - fsRange (การ์ด "โบนัส"): เฉพาะที่ได้รับในช่วงเวลาที่เลือก (นับจากวันที่จ่ายโบนัส)
+        //  - fsAll (การ์ด "รายได้สะสม"): ทั้งหมด ไม่ขึ้นกับช่วงเวลา
+        $fsQ = function () use ($ref) {
+            return \DB::table('report_bonus_register')->where('user_name', $ref)->where('type', 'jangpv')
+                ->whereIn('code_order', \DB::table('db_orders')->where('order_source', 'salepage')->select('code_order'))
+                ->selectRaw('coalesce(sum(bonus),0) as net, coalesce(sum(bonus_full),0) as gross, count(*) as n');
+        };
+        $fsAll = $fsQ()->first();
+        $fsRange = $from ? $fsQ()->where('created_at', '>=', $from)->first() : $fsAll;
         $orders->each(function ($o) use ($fsRows) {
             $f = $fsRows[$o->code_order] ?? null;
             $o->fs_paid = (bool) $f;
@@ -81,8 +88,8 @@ class SalePageAffiliateController extends Controller
 
         // การเข้าชมลิงก์ของฉัน: จำนวนคน/ครั้ง แยกช่องทาง + ออเดอร์ที่มาจากแต่ละช่องทาง + รายการล่าสุด
         $vq = function () use ($ref, $from) {
-            $q = \DB::table('salepage_link_visits')->where('ref_user_name', $ref);
-            return $from ? $q->where('created_at', '>=', $from) : $q;
+            $q = \DB::table('salepage_link_visits')->where('salepage_link_visits.ref_user_name', $ref);
+            return $from ? $q->where('salepage_link_visits.created_at', '>=', $from) : $q;
         };
         $visitSum = $vq()->selectRaw('count(*) as views, count(distinct visitor_id) as people')->first();
         $byChannel = $vq()->groupBy('channel')->selectRaw('channel, count(*) as views, count(distinct visitor_id) as people')
@@ -124,7 +131,7 @@ class SalePageAffiliateController extends Controller
             ->orderByDesc('total')->limit(20)->get();
         $names = \DB::table('customers')->whereIn('user_name', $rank->pluck('ref_user_name'))->get(['user_name', 'name', 'last_name', 'profile_img', 'qualification_id'])->keyBy('user_name');
 
-        return ['visitSum' => $visitSum, 'byChannel' => $byChannel, 'ordersByChannel' => $ordersByChannel, 'recentVisits' => $recentVisits, 'fsTotal' => $fsTotal, 'stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
+        return ['visitSum' => $visitSum, 'byChannel' => $byChannel, 'ordersByChannel' => $ordersByChannel, 'recentVisits' => $recentVisits, 'fsAll' => $fsAll, 'fsRange' => $fsRange, 'stat' => $sum, 'myOrders' => $orders, 'rank' => $rank, 'rankNames' => $names, 'ranges' => $ranges, 'range' => $range];
     }
 
     // หน้าตรวจสอบสถานะ/เช็คพัสดุ (แยกจากหน้า Affiliate) — แสดงออเดอร์ที่ยังอยู่ระหว่างจัดส่งของสมาชิก
