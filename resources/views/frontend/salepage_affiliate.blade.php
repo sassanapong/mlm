@@ -17,6 +17,7 @@
     @if(session('ok'))<div class="alert alert-success">{{ session('ok') }}</div>@endif
     @if($errors->any())<div class="alert alert-danger">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
+    @include('frontend/_affiliate_intro')
     @include('frontend/_affiliate_hero', ['spPages' => $pages, 'form' => $form, 'saved' => $saved])
     @include('frontend/_affiliate_stats')
   </div>

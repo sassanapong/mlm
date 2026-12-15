@@ -134,6 +134,8 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // END Promotion_help
 
     // BEGIN SalePage Setting
+    Route::get('salepage_intro', 'Backend\SalePageIntroController@index')->name('salepage_intro');
+    Route::post('salepage_intro', 'Backend\SalePageIntroController@save')->name('salepage_intro.save');
     Route::get('salepage_group', 'Backend\SalePageGroupController@index')->name('salepage_group');
     Route::post('salepage_group', 'Backend\SalePageGroupController@store')->name('salepage_group.store');
     Route::post('salepage_group/{id}/delete', 'Backend\SalePageGroupController@destroy')->name('salepage_group.delete');

@@ -86,6 +86,31 @@ class SalePageService
         return preg_match('~^/salepage/[A-Za-z0-9._-]+\.(jpe?g|png|webp)$~i', $path) ? $path : null;
     }
 
+    // ไฟล์วิดีโอที่อัปโหลดเองในระบบ (/salepage/videos/xxx.mp4|webm)
+    public static function isUploadedVideo($path): bool
+    {
+        return (bool) preg_match('~^/salepage/videos/[A-Za-z0-9._-]+\.(mp4|webm)$~i', (string) $path);
+    }
+
+    // ลบไฟล์วิดีโอจริง เมื่อไม่มีบล็อกหน้าใดและไม่มีส่วนแรกของหน้า Affiliate อ้างถึงแล้วเท่านั้น
+    public static function purgeVideoFile($path): bool
+    {
+        if (!self::isUploadedVideo($path)) {
+            return false;
+        }
+        foreach (\Illuminate\Support\Facades\DB::table('salepage_blocks')->where('type', 'video')->pluck('data') as $json) {
+            if (((json_decode((string) $json, true) ?: [])['url'] ?? null) === $path) {
+                return false;
+            }
+        }
+        if (SalePageIntro::get()['video'] === $path) {
+            return false;
+        }
+        $file = public_path(ltrim($path, '/'));
+
+        return is_file($file) ? @unlink($file) : false;
+    }
+
     // ลิงก์วิดีโอ -> ['type' => 'iframe'|'file'|'link', 'src' => ...]
     public static function video($url): ?array
     {

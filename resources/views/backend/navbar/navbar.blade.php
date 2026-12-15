@@ -75,6 +75,12 @@
                         <div class="side-menu__title"> กลุ่มย่อย (หมวด &gt; กลุ่ม) </div>
                     </a>
                 </li>
+                <li>
+                    <a href="{{ route('salepage_intro') }}" class="side-menu {{ request()->routeIs('salepage_intro*') ? 'side-menu--active' : '' }}">
+                        <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
+                        <div class="side-menu__title"> หน้า Affiliate (ส่วนแรก) </div>
+                    </a>
+                </li>
             </ul>
         </li>
         {{-- END SalePage Setting --}}

@@ -183,7 +183,7 @@ class SalePageSettingController extends Controller
 
     private function isUploadedVideo($path): bool
     {
-        return (bool) preg_match('~^/salepage/videos/[A-Za-z0-9._-]+\.(mp4|webm)$~i', (string) $path);
+        return SalePageService::isUploadedVideo($path);
     }
 
     // วิดีโอที่อัปโหลดเองซึ่งบล็อกของหน้านี้ใช้อยู่
@@ -200,23 +200,10 @@ class SalePageSettingController extends Controller
         return array_values(array_unique($out));
     }
 
-    // ลบไฟล์จริง เมื่อไม่มีบล็อกหน้าใดอ้างถึงแล้วเท่านั้น
+    // ลบไฟล์จริง เมื่อไม่มีบล็อกหน้าใดและส่วนแรกหน้า Affiliate อ้างถึงแล้วเท่านั้น
     private function purgeVideo($path): bool
     {
-        if (!$this->isUploadedVideo($path)) {
-            return false;
-        }
-        foreach (DB::table('salepage_blocks')->where('type', 'video')->pluck('data') as $json) {
-            if (((json_decode((string) $json, true) ?: [])['url'] ?? null) === $path) {
-                return false;
-            }
-        }
-        $file = public_path(ltrim($path, '/'));
-        if (is_file($file)) {
-            return @unlink($file);
-        }
-
-        return false;
+        return SalePageService::purgeVideoFile($path);
     }
 
     private function save(Request $rs, $page)
