@@ -24,6 +24,7 @@ class DeliveryTest extends TestCase
         $this->sku = $this->makeSku('S1', 'ห่อ');
         $this->wh = $this->makeWarehouse(1);
         $this->lot = $this->makeLot($this->sku, $this->wh, 20, null, 'L1');
+        $this->setAllowNegative(false); // test ชุดนี้ตรวจกรณีห้ามติดลบ (กรณีติดลบได้อยู่ใน ProductSetTest)
     }
 
     /** SO อนุมัติแล้ว; $items = [[materials_id, qty], ...] คืน [soId, [itemId...]] */

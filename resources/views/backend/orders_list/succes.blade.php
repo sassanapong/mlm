@@ -113,6 +113,18 @@
 
 
 @section('script')
+    @if (session('error'))
+        <script>
+            $(function() {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'บันทึกเลขขนส่งไม่ได้',
+                    text: @json(session('error')),
+                    confirmButtonText: 'ปิด',
+                });
+            });
+        </script>
+    @endif
 <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/2.3.2/js/dataTables.buttons.min.js"></script>
     {{-- BEGIN data_table_branch --}}

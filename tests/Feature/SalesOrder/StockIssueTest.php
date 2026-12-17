@@ -219,23 +219,16 @@ class StockIssueTest extends TestCase
 
     public function test_sync_order_deduct_and_give_back_still_write_order_movements()
     {
-        \Illuminate\Support\Facades\Schema::create('db_order_products_list', function ($t) {
-            $t->increments('id');
-            $t->string('code_order')->nullable();
-            $t->integer('product_id_fk')->nullable();
-            $t->integer('amt')->default(0);
-            $t->softDeletes();
-        });
         $pid = DB::table('products')->insertGetId(['status' => 1, 'stock_auto_deduct' => 1]);
         DB::table('product_materals')->insert(['product_id' => $pid, 'matreials_id' => $this->sku, 'matreials_count' => 2]);
         $lot = $this->makeLot($this->sku, $this->wh, 3, null, 'A');
-        $orderId = DB::table('db_orders')->insertGetId(['code_order' => 'ORD-9', 'order_status_id_fk' => 4]);
+        $lotB = $this->makeLot($this->sku, $this->wh, 5, null, 'B');
+        $orderId = DB::table('db_orders')->insertGetId(['code_order' => 'ORD-9', 'order_status_id_fk' => 7]);
         DB::table('db_order_products_list')->insert(['code_order' => 'ORD-9', 'product_id_fk' => $pid, 'amt' => 2]);
 
         $this->assertSame('deducted', StockService::syncOrder($orderId));
         $this->assertSame(0, $this->amt($lot));
-        $noLot = DB::table('db_stocks')->where('lot_number', StockService::SHORTAGE_LOT)->first();
-        $this->assertSame(-1, (int) $noLot->amt);
+        $this->assertSame(4, $this->amt($lotB));
         $out = DB::table('db_stock_movement')->where('in_out', 2)->orderBy('id')->get();
         $this->assertCount(2, $out);
         foreach ($out as $m) {
@@ -248,7 +241,7 @@ class StockIssueTest extends TestCase
         DB::table('db_orders')->where('id', $orderId)->update(['order_status_id_fk' => 2]);
         $this->assertSame('returned', StockService::syncOrder($orderId));
         $this->assertSame(3, $this->amt($lot));
-        $this->assertSame(0, (int) DB::table('db_stocks')->where('id', $noLot->id)->value('amt'));
+        $this->assertSame(5, $this->amt($lotB));
         $back = DB::table('db_stock_movement')->where('in_out', 1)->get();
         $this->assertCount(2, $back);
         $this->assertSame(['db_orders'], $back->pluck('ref_table')->unique()->values()->all());

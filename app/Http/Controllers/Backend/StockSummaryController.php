@@ -7,7 +7,7 @@ use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/** สรุปสต็อกตาม SKU: คงเหลือ / ใกล้หมด / หมด / ตัดขายในช่วงวันที่ / ใช้ในสินค้าไหน */
+/** สรุปสต็อกตาม SKU: คงเหลือ / จองไว้ / ใกล้หมด / หมด / ตัดขายในช่วงวันที่ / ใช้ในสินค้าไหน */
 class StockSummaryController extends Controller
 {
     public function index(Request $request)
@@ -29,6 +29,7 @@ class StockSummaryController extends Controller
 
         $ids = $items->pluck('id')->all();
         $onHand = StockService::onHand($ids);
+        $reserved = StockService::reserved($ids);
 
         // ยอดตัดขาย (ออก) - คืน (เข้า) จากบิล/ใบขาย SO ในช่วงวันที่
         $sold = self::soldQty($ids, $dateStart, $dateEnd);
@@ -43,7 +44,7 @@ class StockSummaryController extends Controller
             ->get(['pm.matreials_id', 'pm.matreials_count', 'd.product_name', 'p.stock_auto_deduct'])
             ->groupBy('matreials_id');
 
-        $rows = $items->map(function ($m) use ($onHand, $sold, $usedIn) {
+        $rows = $items->map(function ($m) use ($onHand, $reserved, $sold, $usedIn) {
             $qty = $onHand[$m->id] ?? 0;
             return (object) [
                 'id' => $m->id,
@@ -53,7 +54,8 @@ class StockSummaryController extends Controller
                 'unit_name' => $m->unit_name,
                 'alert_qty' => (int) $m->alert_qty,
                 'on_hand' => $qty,
-                'state' => StockService::state($qty, (int) $m->alert_qty),
+                'reserved' => $reserved[$m->id],
+                'state' => StockService::state($qty - $reserved[$m->id]['total'], (int) $m->alert_qty),
                 'sold' => (int) ($sold[$m->id] ?? 0),
                 'used_in' => $usedIn[$m->id] ?? collect(),
             ];

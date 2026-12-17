@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use App\Exports\OrderExport;
 use App\Imports\OrderImport;
+use App\Services\StockService;
 use App\Shipping_type;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Filesystem\Filesystem;
@@ -337,19 +338,22 @@ class OrderController extends Controller
     {
 
 
-        $order = Orders::where('code_order', $request->code_order)->first();
-        if ($order) {
-            $order->tracking_type = $request->tracking_type;
-            $order->tracking_no = $request->tracking_no;
-            $order->order_status_id_fk = "7";
-            $order->save();
-            // $this->get_material($request->code_order);
-            if ($request->page == 'success') {
-                return redirect('admin/orders/success')->withSuccess('Success');
-            } else {
-                return redirect('admin/orders/list')->withSuccess('Success');
+        $request->validate(['code_order' => 'required', 'tracking_no' => 'required']);
+        $back = $request->page == 'success' ? 'admin/orders/success' : 'admin/orders/list';
+
+        // กรอกเลขขนส่ง = ส่งของ → ตัดสต็อกจริง (ไม่พอ = ไม่บันทึก)
+        try {
+            StockService::shipOrder((string) $request->code_order, [
+                'tracking_type' => $request->tracking_type,
+                'tracking_no' => $request->tracking_no,
+            ]);
+        } catch (\RuntimeException $e) {
+            if ($e instanceof \PDOException) {
+                throw $e; // error ของฐานข้อมูล ไม่ใช่ข้อความสำหรับผู้ใช้
             }
+            return redirect($back)->with('error', $e->getMessage());
         }
+        return redirect($back)->withSuccess('Success');
     }
 
 
@@ -437,28 +441,22 @@ class OrderController extends Controller
         } else {
             $get_data = $import->getdata();
 
+            // ส่งของทีละบิล: บิลที่สต็อกไม่พอ/ไม่พบในระบบ จะข้ามและแจ้งกลับ บิลอื่นบันทึกตามปกติ
+            $shipped = 0;
+            $skipped = [];
             foreach ($get_data as $val) {
-
-
-                $dataPrepare = [
-                    'tracking_no' => $val['tracking_no'],
-                    'order_status_id_fk' => 7
-                ];
-                $query  = Orders::where('code_order', $val['code_order'])->update($dataPrepare);
+                try {
+                    StockService::shipOrder(trim((string) $val['code_order']), ['tracking_no' => trim((string) $val['tracking_no'])]);
+                    $shipped++;
+                } catch (\RuntimeException $e) {
+                    if ($e instanceof \PDOException) {
+                        throw $e;
+                    }
+                    $skipped[] = $e->getMessage();
+                }
             }
 
-
-            $res_code_order = [];
-            foreach ($get_data as $val) {
-                $item = [
-                    'code_order' => $val['code_order']
-                ];
-                array_push($res_code_order, $item);
-            }
-
-
-            // $this->get_material($res_code_order);
-            return response()->json(['status' => 'success'], 200);
+            return response()->json(['status' => 'success', 'shipped' => $shipped, 'skipped' => $skipped], 200);
         }
     }
 

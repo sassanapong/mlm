@@ -28,15 +28,24 @@ class PdfReportTest extends TestCase
         $so = (object) ['so_no' => 'SO-202612-0001', 'customer_name' => 'ลูกค้า ก', 'customer_address' => 'ที่อยู่', 'customer_contact' => null, 'customer_phone' => null];
         $do = (object) ['delivery_no' => 'DO-202612-0001', 'status' => 'void', 'void_note' => 'ส่งผิดที่', 'ship_to' => 'ที่อยู่ส่ง', 'note' => null,
             'delivered_date' => '2026-12-10', 'delivered_by' => 1];
-        $items = collect([(object) ['qty' => 5, 'sku_code' => 'S1', 'name' => 'สินค้า 1', 'unit_name' => 'ห่อ',
-            'unit_price' => '123.45', 'amount' => '617.25',
-            'detail' => json_encode([['stock_id' => 1, 'lot_number' => 'LOT-XYZ', 'lot_expired_date' => '2027-01-31', 'amt' => 5]])]]);
+        $lines = [
+            ['sku_code' => 'P1', 'name' => 'ชุดกาแฟ', 'unit_name' => 'ชุด', 'qty' => 2, 'is_set' => true, 'unit_price' => '123.45', 'parts' => [
+                ['sku_code' => 'S1', 'name' => 'สินค้า 1', 'unit_name' => 'ห่อ', 'qty' => 4,
+                    'lots' => [['stock_id' => 1, 'lot_number' => 'LOT-XYZ', 'lot_expired_date' => '2027-01-31', 'amt' => 4]]],
+            ]],
+            ['sku_code' => 'S2', 'name' => 'สินค้าเก่า', 'unit_name' => 'ห่อ', 'qty' => 1, 'is_set' => false, 'amount' => '617.25', 'parts' => [
+                ['sku_code' => 'S2', 'name' => 'สินค้าเก่า', 'unit_name' => 'ห่อ', 'qty' => 1,
+                    'lots' => [['stock_id' => 2, 'lot_number' => 'LOT-OLD', 'lot_expired_date' => null, 'amt' => 1]]],
+            ]],
+        ];
         $html = view('backend.sales_order.delivery_pdf', [
-            'do' => $do, 'so' => $so, 'items' => $items, 'users' => collect(), 'warehouse' => null,
+            'do' => $do, 'so' => $so, 'lines' => $lines, 'users' => collect(), 'warehouse' => null,
             'company' => ['name' => 'บริษัท', 'address' => '', 'tax_id' => '', 'phone' => ''],
         ])->render();
 
         $this->assertStringContainsString('LOT-XYZ', $html);
+        $this->assertStringContainsString('ชุดกาแฟ', $html);
+        $this->assertStringContainsString('LOT-OLD', $html);
         $this->assertStringContainsString('DELIVERY ORDER', $html);
         $this->assertStringContainsString('ยกเลิก', $html);
         $this->assertStringContainsString('ส่งผิดที่', $html);

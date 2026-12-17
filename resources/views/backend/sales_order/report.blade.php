@@ -71,7 +71,7 @@
     </div>
 
     <div class="col-span-12 lg:col-span-7 so-card overflow-auto">
-        <h3>สรุปตามสินค้า (SKU)</h3>
+        <h3>สรุปตามสินค้า</h3>
         <table class="so-table">
             <thead><tr><th>รหัส</th><th>สินค้า</th><th class="num">สั่ง</th><th class="num">ส่งแล้ว</th><th class="num">ค้างส่ง</th><th class="num">ยอดขาย</th></tr></thead>
             <tbody>

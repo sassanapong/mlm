@@ -12,12 +12,12 @@ use Illuminate\Console\Command;
 class StockSyncOrders extends Command
 {
     protected $signature = 'stock:sync-orders {--limit=500}';
-    protected $description = 'ตัดสต็อกบิลที่ชำระแล้วแต่ยังไม่ถูกตัด และคืนสต็อกบิลที่ถูกยกเลิก';
+    protected $description = 'ตัดสต็อกบิลที่ส่งของแล้วแต่ยังไม่ถูกตัด และคืนสต็อกบิลที่ยังไม่ส่งหรือถูกยกเลิก';
 
     public function handle()
     {
         $r = StockService::reconcile((int) $this->option('limit'));
-        $this->info("ตัดสต็อก {$r['deducted']} บิล, คืนสต็อก {$r['returned']} บิล, ผิดพลาด {$r['errors']}");
+        $this->info("ตัดสต็อก {$r['deducted']} บิล, คืนสต็อก {$r['returned']} บิล, สต็อกไม่พอตัด {$r['short']} บิล, ผิดพลาด {$r['errors']}");
         return $r['errors'] ? 1 : 0;
     }
 }

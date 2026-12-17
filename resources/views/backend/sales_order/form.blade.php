@@ -4,7 +4,11 @@
     $oldItems = old('items');
     $rows = $oldItems !== null
         ? collect($oldItems)->map(function ($r) { return (object) $r; })->values()
-        : $items->map(function ($i) { return (object) ['materials_id' => $i->materials_id, 'unit_name' => $i->unit_name, 'qty' => $i->qty, 'unit_price' => $i->unit_price]; });
+        : $items->map(function ($i) {
+            // บรรทัดเก่าแบบ SKU ไม่มี product_id: แสดงชื่อเดิมไว้ให้เลือกสินค้า (set) ใหม่
+            return (object) ['product_id' => $i->product_id, 'unit_name' => $i->unit_name, 'qty' => $i->qty, 'unit_price' => $i->unit_price,
+                'legacy_name' => $i->product_id ? null : $i->name];
+        });
     $vatMode = old('vat_mode', $so->vat_mode);
 @endphp
 
@@ -105,14 +109,14 @@
         <div class="col-span-12 so-card overflow-auto">
             <h3>รายการสินค้า</h3>
             <div class="text-slate-500 text-xs mb-2">
-                เลือกจากรายการวัตถุดิบ/SKU (ใช้สต็อกร่วมกับหน้าจัดการสินค้า) — ยังไม่มีในรายการ? เพิ่มที่
-                <a href="{{ route('materials') }}" target="_blank" class="text-primary">จัดการสินค้า &gt; วัตถุดิบ / SKU</a> แล้วรีเฟรชหน้านี้
+                เลือกจากสินค้า (set) ในเมนูสินค้า แบบเดียวกับที่ลูกค้าซื้อหน้าบ้าน ตอนส่งของระบบจะตัดสต็อก SKU ที่ผูกไว้กับ set ให้เอง
+                — แสดงเฉพาะสินค้าที่ผูกวัตถุดิบ/SKU แล้ว ไม่เจอสินค้าที่ต้องการ? ผูก SKU ให้สินค้านั้นในเมนูสินค้าก่อน แล้วรีเฟรชหน้านี้
             </div>
             <table class="so-table" id="so_items">
                 <thead>
                     <tr>
                         <th style="width:40px">#</th>
-                        <th>วัตถุดิบ / SKU</th>
+                        <th>สินค้า (set)</th>
                         <th style="width:90px">หน่วย</th>
                         <th style="width:110px" class="num">จำนวน</th>
                         <th style="width:130px" class="num">ราคา/หน่วย</th>
@@ -165,11 +169,11 @@
         return (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    var soMaterials = @json($materials);
+    var soProducts = @json($products);
 
-    function soMaterial(id) {
+    function soProduct(id) {
         id = parseInt(id, 10);
-        return soMaterials.find(function (m) { return m.id === id; }) || null;
+        return soProducts.find(function (m) { return m.id === id; }) || null;
     }
 
     function soAddRow(d) {
@@ -184,14 +188,15 @@
             '<td class="num i-amount">0.00</td>' +
             '<td><button type="button" class="btn btn-sm btn-outline-danger i-del">&times;</button></td>' +
             '</tr>');
-        var $sel = $tr.find('.i-mat').attr('name', n + '[materials_id]');
-        $sel.append('<option value="">— เลือกวัตถุดิบ / SKU —</option>');
-        soMaterials.forEach(function (m) {
-            if (!m.active && m.id !== parseInt(d.materials_id, 10)) return;
+        var $sel = $tr.find('.i-mat').attr('name', n + '[product_id]');
+        $sel.append('<option value="">— เลือกสินค้า (set) —</option>');
+        soProducts.forEach(function (m) {
+            if (!m.active && m.id !== parseInt(d.product_id, 10)) return;
             $('<option>').val(m.id).text(m.label + (m.active ? '' : ' (ปิดใช้งาน)')).appendTo($sel);
         });
-        $sel.val(d.materials_id ? String(d.materials_id) : '');
-        $tr.find('.i-unit').val((soMaterial(d.materials_id) || {}).unit_name || d.unit_name || '');
+        $sel.val(d.product_id && soProduct(d.product_id) ? String(d.product_id) : '');
+        $tr.data('legacy', d.legacy_name || '');
+        $tr.find('.i-unit').val((soProduct(d.product_id) || {}).unit_name || (d.legacy_name ? '' : d.unit_name) || '');
         $tr.find('.i-qty').attr('name', n + '[qty]').val(d.qty || '');
         $tr.find('.i-price').attr('name', n + '[unit_price]').val(d.unit_price !== undefined ? d.unit_price : '');
         $('#so_items tbody').append($tr);
@@ -200,8 +205,13 @@
     }
 
     function soShowHint($tr) {
-        var m = soMaterial($tr.find('.i-mat').val());
-        $tr.find('.i-hint').text(m ? 'คงเหลือรวม ' + Number(m.on_hand).toLocaleString() + (m.unit_name ? ' ' + m.unit_name : '') : '');
+        var m = soProduct($tr.find('.i-mat').val());
+        if (!m) {
+            var legacy = $tr.data('legacy');
+            $tr.find('.i-hint').text(legacy ? 'รายการเดิม (SKU): ' + legacy + ' — กรุณาเลือกสินค้า (set) แทน' : '');
+            return null;
+        }
+        $tr.find('.i-hint').text('ประกอบด้วย ' + m.components + ' · ทำได้จากสต็อกรวม ' + Number(m.on_hand).toLocaleString() + (m.unit_name ? ' ' + m.unit_name : ''));
         return m;
     }
 
@@ -247,10 +257,12 @@
             var $r = $(this).closest('tr'), m = soShowHint($r);
             if (!m) { $r.find('.i-unit').val(''); return; }
             $r.find('.i-unit').val(m.unit_name || '');
-            $.get('{{ route('sales_orders_sku') }}', { materials_id: m.id }, function (res) {
-                if (res.last_price === null) return;
-                if (!$r.find('.i-price').val()) $r.find('.i-price').val(res.last_price);
-                $r.find('.i-hint').text($r.find('.i-hint').text() + ' · ราคาขายล่าสุด ' + money(res.last_price));
+            $.get('{{ route('sales_orders_sku') }}', { product_id: m.id }, function (res) {
+                // ราคาตั้งต้น: ราคาขาย SO ล่าสุดของ set นี้ ถ้ายังไม่เคยขาย ใช้ราคาขายในเมนูสินค้า
+                var price = res.last_price !== null ? res.last_price : res.selling_price;
+                if (price === null) return;
+                if (!$r.find('.i-price').val()) $r.find('.i-price').val(price);
+                $r.find('.i-hint').text($r.find('.i-hint').text() + (res.last_price !== null ? ' · ราคาขายล่าสุด ' : ' · ราคาขาย ') + money(price));
                 soRecalc();
             });
         });

@@ -168,13 +168,14 @@ class SalesOrderFlowTest extends TestCase
 
     public function test_last_price_ignores_cancelled()
     {
-        $a = SalesOrderService::save($this->data(['items' => [['materials_id' => $this->sku, 'qty' => 1, 'unit_price' => 50]]]));
-        $b = SalesOrderService::save($this->data(['items' => [['materials_id' => $this->sku, 'qty' => 1, 'unit_price' => 70]]]));
-        $this->assertEqualsWithDelta(70.0, SalesOrderService::lastPrice($this->sku), 0.001);
+        $set = $this->makeSet('P1', [$this->sku => 2]);
+        $a = SalesOrderService::save($this->data(['items' => [['product_id' => $set, 'qty' => 1, 'unit_price' => 50]]]));
+        $b = SalesOrderService::save($this->data(['items' => [['product_id' => $set, 'qty' => 1, 'unit_price' => 70]]]));
+        $this->assertEqualsWithDelta(70.0, SalesOrderService::lastPrice($set), 0.001);
         SalesOrderService::cancel($b, 'x');
-        $this->assertEqualsWithDelta(50.0, SalesOrderService::lastPrice($this->sku), 0.001);
+        $this->assertEqualsWithDelta(50.0, SalesOrderService::lastPrice($set), 0.001);
         SalesOrderService::cancel($a, 'x');
-        $this->assertNull(SalesOrderService::lastPrice($this->sku));
+        $this->assertNull(SalesOrderService::lastPrice($set));
     }
 
     public function test_customers_distinct_latest()

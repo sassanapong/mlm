@@ -22,7 +22,7 @@ class SalesOrderReportExport implements WithMultipleSheets
                 ['ลูกค้า', 'จำนวนใบ', 'ยอดขาย', 'มูลค่าส่งแล้ว', 'มูลค่าค้างส่ง'],
                 array_map('array_values', $r['by_customer'])),
             new SalesOrderReportSheet('ตามสินค้า',
-                ['รหัส SKU', 'สินค้า', 'หน่วย', 'จำนวนสั่ง', 'ส่งแล้ว', 'ค้างส่ง', 'ยอดขาย'],
+                ['รหัสสินค้า', 'สินค้า', 'หน่วย', 'จำนวนสั่ง', 'ส่งแล้ว', 'ค้างส่ง', 'ยอดขาย'],
                 array_map('array_values', $r['by_sku'])),
             new SalesOrderReportSheet('ใบค้างส่ง',
                 ['เลขที่ SO', 'วันที่สั่ง', 'กำหนดส่ง', 'ลูกค้า', 'ยอดรวม', 'มูลค่าค้างส่ง'],

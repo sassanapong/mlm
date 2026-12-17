@@ -105,7 +105,7 @@
         <table class="so-table">
             <thead>
                 <tr>
-                    <th>#</th><th>รหัส SKU</th><th>รายการ</th>
+                    <th>#</th><th>รหัสสินค้า</th><th>รายการ</th>
                     <th class="num">จำนวน</th><th class="num">ราคา/หน่วย</th><th class="num">จำนวนเงิน</th>
                     <th class="num">ส่งแล้ว</th><th class="num">ค้างส่ง</th>
                 </tr>
@@ -116,7 +116,14 @@
                     <tr>
                         <td>{{ $i + 1 }}</td>
                         <td>{{ $it->sku_code ?: '-' }}</td>
-                        <td>{{ $it->name }}</td>
+                        <td>
+                            {{ $it->name }}
+                            @if ($it->product_id)
+                                <div class="text-xs text-slate-500">ประกอบด้วย:
+                                    @foreach ($SO::itemParts($it) as $part){{ $loop->first ? '' : ', ' }}{{ $part['sku_code'] ?: $part['name'] }} ×{{ $part['per'] }}@endforeach
+                                </div>
+                            @endif
+                        </td>
                         <td class="num">{{ number_format($it->qty) }} {{ $it->unit_name }}</td>
                         <td class="num">{{ number_format($it->unit_price, 2) }}</td>
                         <td class="num">{{ number_format($it->amount, 2) }}</td>
@@ -177,7 +184,7 @@
                     @foreach ($items as $it)
                         @php $remain = $it->qty - $it->delivered_qty; @endphp
                         @if ($remain > 0)
-                            <tr data-mat="{{ $it->materials_id }}">
+                            <tr data-item="{{ $it->id }}">
                                 <td>{{ $it->sku_code ? $it->sku_code . ' - ' : '' }}{{ $it->name }}</td>
                                 <td class="num">{{ number_format($remain) }} {{ $it->unit_name }}</td>
                                 <td class="num dl-avail text-slate-500">-</td>
@@ -194,7 +201,9 @@
             <div class="flex justify-end mt-3">
                 <button class="btn btn-success text-white" onclick="return confirm('ยืนยันส่งของ? สต็อกจะถูกตัดทันที (ตัด lot ที่หมดอายุก่อน)')">ยืนยันส่งของ</button>
             </div>
-            <div class="text-xs text-slate-500 mt-2">ใส่จำนวน 0 สำหรับรายการที่ยังไม่ส่ง · ตัดสต็อกตาม lot ที่หมดอายุก่อน (FEFO) และไม่ตัด lot ที่หมดอายุแล้ว</div>
+            <div class="text-xs text-slate-500 mt-2">ใส่จำนวน 0 สำหรับรายการที่ยังไม่ส่ง · ตัดสต็อกตาม lot ที่หมดอายุก่อน (FEFO) และไม่ตัด lot ที่หมดอายุแล้ว
+                · <b>สต็อกในคลังไม่พอจะส่งไม่ได้</b>
+            </div>
         </form>
     @endif
 
@@ -228,8 +237,15 @@
                     <table class="so-table mt-1">
                         @foreach ($deliveryItems[$d->id] ?? [] as $di)
                             <tr class="{{ $isVoid ? 'void' : '' }}">
-                                <td>{{ $di->sku_code ? $di->sku_code . ' - ' : '' }}{{ $di->name }}</td>
-                                <td class="num">{{ number_format($di->qty) }} {{ $di->unit_name }}</td>
+                                <td>
+                                    {{ $di['sku_code'] ? $di['sku_code'] . ' - ' : '' }}{{ $di['name'] }}
+                                    @if ($di['is_set'])
+                                        <div class="text-xs text-slate-500">ตัดสต็อก:
+                                            @foreach ($di['parts'] as $part){{ $loop->first ? '' : ', ' }}{{ $part['sku_code'] ?: $part['name'] }} {{ number_format($part['qty']) }} {{ $part['unit_name'] }}@endforeach
+                                        </div>
+                                    @endif
+                                </td>
+                                <td class="num">{{ number_format($di['qty']) }} {{ $di['unit_name'] }}</td>
                             </tr>
                         @endforeach
                     </table>
@@ -271,11 +287,11 @@
     // ยอดที่ส่งได้ของแต่ละบรรทัดในคลังที่เลือก (ณ วันที่ส่ง)
     function dlAvailable() {
         var wh = $('#dl_warehouse').val(), date = $('#dl_date').val();
-        $('#deliver_form tr[data-mat]').each(function () {
+        $('#deliver_form tr[data-item]').each(function () {
             var $td = $(this).find('.dl-avail');
             if (!wh) { $td.text('-'); return; }
             $td.text('...');
-            $.get('{{ route('sales_orders_sku') }}', { materials_id: $(this).data('mat'), warehouse_id: wh, date: date }, function (res) {
+            $.get('{{ route('sales_orders_sku') }}', { item_id: $(this).data('item'), warehouse_id: wh, date: date }, function (res) {
                 $td.text(Number(res.available).toLocaleString());
             }).fail(function () { $td.text('?'); });
         });

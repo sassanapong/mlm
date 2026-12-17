@@ -205,6 +205,18 @@
 
 
 @section('script')
+    @if (session('error'))
+        <script>
+            $(function() {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'บันทึกเลขขนส่งไม่ได้',
+                    text: @json(session('error')),
+                    confirmButtonText: 'ปิด',
+                });
+            });
+        </script>
+    @endif
     {{-- BEGIN data_table_branch --}}
     <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.3.2/js/dataTables.buttons.min.js"></script>
@@ -411,7 +423,14 @@
                         var error_excel = data.error_excel;
                         var error_msg = data.error;
 
-                        if (data.status == "success") {
+                        if (data.status == "success" && data.skipped.length) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: `บันทึก ${data.shipped} บิล ข้าม ${data.skipped.length} บิล`,
+                                html: $('<div>').append(data.skipped.map(m => $('<p class="text-left">').text(m))).html(),
+                                confirmButtonText: 'ปิด',
+                            }).then(() => window.location.reload());
+                        } else if (data.status == "success") {
                             Swal.close();
                             Swal.fire({
                                 icon: 'success',

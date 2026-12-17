@@ -58,7 +58,7 @@
                                 @foreach ($materials as $key => $item)
                                     @php
                                         $qty = $onHand[$item->id] ?? 0;
-                                        $state = \App\Services\StockService::state($qty, (int) $item->alert_qty);
+                                        $state = \App\Services\StockService::state($sellable[$item->id], (int) $item->alert_qty);
                                     @endphp
                                     <tr>
                                         <td class="text-center">{{ $key + 1 }}</td>
@@ -67,6 +67,9 @@
                                         <td>{{ $item->barcode ?: '-' }}</td>
                                         <td style="text-align:right;">
                                             <span class="mt-badge {{ $state }}">{{ number_format($qty) }} {{ $item->unit_name }}</span>
+                                            @if ($sellable[$item->id] != $qty)
+                                                <div style="font-size:11px;color:#64748b;">หักยอดจองเหลือ {{ number_format($sellable[$item->id]) }}</div>
+                                            @endif
                                         </td>
                                         <td style="text-align:right;">{{ number_format((int) $item->alert_qty) }}</td>
                                         <td style="text-align:center;">{{ $usedIn[$item->id] ?? 0 }}</td>
@@ -125,7 +128,7 @@
                             <input name="unit_name" type="text" class="form-control" maxlength="50" placeholder="ห่อ">
                         </div>
                         <div class="col-span-4">
-                            <label class="form-label" title="เมื่อคงเหลือ ≤ ค่านี้ จะขึ้นสถานะ 'ใกล้หมด' (สีเหลือง) ในทุกหน้า">Min Stock <span class="text-danger alert_qty_err _err"></span></label>
+                            <label class="form-label" title="เมื่อคงเหลือหักยอดจอง ≤ ค่านี้ จะขึ้นสถานะ 'ใกล้หมด' (สีเหลือง) ในทุกหน้า">Min Stock <span class="text-danger alert_qty_err _err"></span></label>
                             <input name="alert_qty" type="number" min="0" step="1" class="form-control" value="0">
                         </div>
                         <div class="col-span-4">

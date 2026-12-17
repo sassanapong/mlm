@@ -598,7 +598,8 @@
             $b.attr('class', 'stock-onhand ' + m.state).text(Number(m.on_hand).toLocaleString() + (m.unit_name ? ' ' + m.unit_name : ''));
             $row.find('.s-info').text(
                 [m.sku_code ? 'SKU ' + m.sku_code : 'ยังไม่มีรหัส SKU', m.barcode ? 'Barcode ' + m.barcode : null,
-                 'Min Stock ' + m.alert_qty].filter(Boolean).join(' · ')
+                 'Min Stock ' + m.alert_qty,
+                 m.sellable !== m.on_hand ? 'หักยอดจองเหลือ ' + Number(m.sellable).toLocaleString() : null].filter(Boolean).join(' · ')
             );
         }
 

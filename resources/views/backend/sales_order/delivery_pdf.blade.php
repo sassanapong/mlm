@@ -3,15 +3,21 @@
     $fullname = function ($u) { return $u ? trim(($u->name ?? '') . ' ' . ($u->last_name ?? '')) ?: $u->username : ''; };
     $minRows = 12;
     $void = $do->status === 'void';
-    // หนึ่งแถวต่อ lot (ไม่มีราคา)
+    // ไม่มีราคา; สินค้า (set) = แถวหัวของ set (มีลำดับ) แล้วตามด้วย SKU ส่วนประกอบแถวละ lot
+    // บรรทัดเก่าแบบ SKU = แถวละ lot (มีลำดับ) เหมือนเดิม
     $rows = [];
-    foreach ($items as $it) {
-        $lots = json_decode($it->detail ?? '[]', true) ?: [];
-        if (!$lots) {
-            $rows[] = ['sku' => $it->sku_code, 'name' => $it->name, 'lot' => '-', 'exp' => null, 'qty' => $it->qty, 'unit' => $it->unit_name];
+    $no = 0;
+    foreach ($lines as $line) {
+        if ($line['is_set']) {
+            $rows[] = ['no' => ++$no, 'sku' => $line['sku_code'], 'name' => $line['name'], 'lot' => '', 'exp' => null, 'qty' => $line['qty'], 'unit' => $line['unit_name'], 'sub' => false, 'head' => true];
         }
-        foreach ($lots as $l) {
-            $rows[] = ['sku' => $it->sku_code, 'name' => $it->name, 'lot' => $l['lot_number'] ?? '-', 'exp' => $l['lot_expired_date'] ?? null, 'qty' => $l['amt'] ?? 0, 'unit' => $it->unit_name];
+        foreach ($line['parts'] as $part) {
+            $lots = $part['lots'] ?: [['lot_number' => '-', 'lot_expired_date' => null, 'amt' => $part['qty']]];
+            foreach ($lots as $l) {
+                $rows[] = ['no' => $line['is_set'] ? null : ++$no, 'sku' => $part['sku_code'], 'name' => $part['name'],
+                    'lot' => $l['lot_number'] ?? '-', 'exp' => $l['lot_expired_date'] ?? null, 'qty' => $l['amt'] ?? 0,
+                    'unit' => $part['unit_name'], 'sub' => $line['is_set'], 'head' => false];
+            }
         }
     }
 @endphp
@@ -83,14 +89,14 @@
         </tr>
     </thead>
     <tbody>
-        @foreach ($rows as $i => $r)
+        @foreach ($rows as $r)
             <tr>
-                <td class="center">{{ $i + 1 }}</td>
-                <td>{{ $r['sku'] }}</td>
-                <td>{{ $r['name'] }}</td>
+                <td class="center">{{ $r['no'] }}</td>
+                <td @if ($r['sub']) style="padding-left:14px;color:#444" @endif>{{ $r['sku'] }}</td>
+                <td @if ($r['head']) style="font-weight:bold" @elseif ($r['sub']) style="padding-left:14px;color:#444" @endif>{{ $r['sub'] ? '- ' : '' }}{{ $r['name'] }}</td>
                 <td>{{ $r['lot'] }}</td>
-                <td class="center">{{ $r['exp'] ? date('d/m/Y', strtotime($r['exp'])) : '-' }}</td>
-                <td class="num">{{ number_format($r['qty']) }} {{ $r['unit'] }}</td>
+                <td class="center">{{ $r['head'] ? '' : ($r['exp'] ? date('d/m/Y', strtotime($r['exp'])) : '-') }}</td>
+                <td class="num" @if ($r['head']) style="font-weight:bold" @endif>{{ number_format($r['qty']) }} {{ $r['unit'] }}</td>
             </tr>
         @endforeach
         @for ($k = count($rows); $k < $minRows; $k++)

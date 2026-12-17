@@ -21,12 +21,14 @@ class MatreialsController extends Controller
     {
         $materials = Matreials::whereNull('deleted_at')->orderByRaw('sku_code IS NULL, sku_code')->orderBy('materials_name')->get();
         $onHand = StockService::onHand($materials->pluck('id')->all());
+        $sellable = StockService::sellable($materials->pluck('id')->all());
         $usedIn = DB::table('product_materals')->whereNull('deleted_at')
             ->select('matreials_id', DB::raw('COUNT(DISTINCT product_id) c'))->groupBy('matreials_id')->pluck('c', 'matreials_id');
 
         return view('backend.materials.index')
             ->with('materials', $materials)
             ->with('onHand', $onHand)
+            ->with('sellable', $sellable)
             ->with('usedIn', $usedIn);
     }
 

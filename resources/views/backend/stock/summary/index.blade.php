@@ -34,7 +34,7 @@
     </div>
     <div class="col-span-6 md:col-span-3 sum-card">
         <div class="sum-card__num text-danger">{{ number_format($totals['out']) }}</div>
-        <div class="sum-card__label">หมด / ติดลบ</div>
+        <div class="sum-card__label">หมด / ไม่พอส่ง</div>
     </div>
     <div class="col-span-6 md:col-span-3 sum-card">
         <div class="sum-card__num text-primary">{{ number_format($totals['sold']) }}</div>
@@ -75,7 +75,9 @@
                     <th class="whitespace-nowrap">รหัส SKU</th>
                     <th class="whitespace-nowrap">ชื่อสินค้าย่อย</th>
                     <th class="whitespace-nowrap">Barcode</th>
-                    <th class="text-right whitespace-nowrap">คงเหลือ</th>
+                    <th class="text-right whitespace-nowrap">คงเหลือจริง</th>
+                    <th class="text-right whitespace-nowrap">ยอดสั่ง (จองไว้)</th>
+                    <th class="text-right whitespace-nowrap">คงเหลือหักยอดจอง</th>
                     <th class="text-right whitespace-nowrap">Min Stock</th>
                     <th class="text-center whitespace-nowrap">สถานะ</th>
                     <th class="text-right whitespace-nowrap">ตัดขายในช่วง</th>
@@ -89,6 +91,17 @@
                         <td>{{ $r->name }}</td>
                         <td class="text-slate-500">{{ $r->barcode ?: '-' }}</td>
                         <td class="text-right font-medium {{ $r->on_hand < 0 ? 'text-danger' : '' }}">{{ number_format($r->on_hand) }} {{ $r->unit_name }}</td>
+                        <td class="text-right">
+                            {{ number_format($r->reserved['total']) }}
+                            @if ($r->reserved['total'])
+                                <div class="used-in whitespace-nowrap">หน้าบ้าน {{ number_format($r->reserved['order']) }} · SO {{ number_format($r->reserved['so']) }}</div>
+                            @endif
+                        </td>
+                        <td class="text-right {{ $r->on_hand - $r->reserved['total'] < 0 ? 'text-danger' : '' }}">{{ number_format($r->on_hand - $r->reserved['total']) }}
+                            @if ($r->on_hand - $r->reserved['total'] < 0)
+                                <div class="text-xs whitespace-nowrap">ต้องเติมอีก {{ number_format($r->reserved['total'] - $r->on_hand) }}</div>
+                            @endif
+                        </td>
                         <td class="text-right">{{ number_format($r->alert_qty) }}</td>
                         <td class="text-center">
                             <span class="st-badge {{ $r->state }}">{{ ['ok' => 'ปกติ', 'low' => 'ใกล้หมด', 'out' => 'หมด'][$r->state] }}</span>
@@ -103,7 +116,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center text-slate-500">ยังไม่มี SKU — เพิ่มได้ที่หน้า จัดการสินค้า &gt; แก้ไขสินค้า &gt; จัดการ Stock สินค้า</td></tr>
+                    <tr><td colspan="10" class="text-center text-slate-500">ยังไม่มี SKU — เพิ่มได้ที่หน้า จัดการสินค้า &gt; แก้ไขสินค้า &gt; จัดการ Stock สินค้า</td></tr>
                 @endforelse
             </tbody>
         </table>

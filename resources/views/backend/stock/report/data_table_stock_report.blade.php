@@ -232,6 +232,7 @@
                                 }
                             });
                             var sumtotal = sum_amt_in - sum_amt_out;
+                            var reserved = Number(api.row(rows[key]).data().reserved);
 
 
                             $(rows)
@@ -239,8 +240,9 @@
                                 .after(`
                                     <tr class="intro-x  test">
                                     <td colspan="3"></td>
-                                    <td colspan="2" class="text-right font-semibold">รวมทั้งหมด ${new Intl.NumberFormat().format(sumtotal) }  </td>
-                                    <td colspan="3"></td>
+                                    <td colspan="2" class="text-right font-semibold">คงเหลือจริง ${new Intl.NumberFormat().format(sumtotal) }  </td>
+                                    <td colspan="3" class="font-semibold">ยอดสั่ง (จองไว้) ${new Intl.NumberFormat().format(reserved) }
+                                        <span class="ml-4 ${sumtotal - reserved < 0 ? 'text-danger' : ''}">คงเหลือหักยอดจอง ${new Intl.NumberFormat().format(sumtotal - reserved) }${sumtotal - reserved < 0 ? ` (ต้องเติมอีก ${new Intl.NumberFormat().format(reserved - sumtotal)})` : ''}</span></td>
                                     </tr>`);
 
                             last = val;

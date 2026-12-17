@@ -71,7 +71,7 @@ class SalesOrderController extends Controller
             'items' => $items,
             'branches' => DB::table('branchs')->where('status', 1)->whereNull('deleted_at')->get(['id', 'b_code', 'b_name']),
             'warehouses' => DB::table('warehouse')->where('status', 1)->whereNull('deleted_at')->get(['id', 'branch_id_fk', 'w_code', 'w_name']),
-            'materials' => StockService::materialOptions($items->pluck('materials_id')->all()),
+            'products' => SO::productOptions($items->pluck('product_id')->filter()->all()),
             'customers' => SO::customers(),
         ];
     }
@@ -120,14 +120,14 @@ class SalesOrderController extends Controller
             'vat_mode' => 'required|in:none,exclude,include',
             'vat_rate' => 'nullable|numeric|min:0|max:100',
             'items' => 'required|array|min:1',
-            'items.*.materials_id' => 'required|integer',
+            'items.*.product_id' => 'required|integer',
             'items.*.qty' => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
         ], [
             'customer_name.required' => 'กรุณากรอกชื่อลูกค้า',
             'order_date.required' => 'กรุณาระบุวันที่สั่งขาย',
             'items.required' => 'กรุณาเพิ่มรายการสินค้า',
-            'items.*.materials_id.required' => 'กรุณาเลือกสินค้าทุกรายการ',
+            'items.*.product_id.required' => 'กรุณาเลือกสินค้าทุกรายการ',
             'items.*.qty.required' => 'กรุณาระบุจำนวนทุกรายการ',
             'items.*.qty.integer' => 'จำนวนต้องเป็นจำนวนเต็ม',
             'items.*.qty.min' => 'จำนวนต้องมากกว่า 0',
@@ -149,12 +149,7 @@ class SalesOrderController extends Controller
 
         $items = DB::table('sales_order_items')->where('sales_order_id', $id)->orderBy('id')->get();
         $deliveries = DB::table('sales_order_deliveries')->where('sales_order_id', $id)->orderBy('id')->get();
-        $deliveryItems = DB::table('sales_order_delivery_items as di')
-            ->join('sales_order_items as i', 'i.id', '=', 'di.sales_order_item_id')
-            ->whereIn('di.delivery_id', $deliveries->pluck('id')->all() ?: [0])
-            ->orderBy('di.id')
-            ->get(['di.*', 'i.name', 'i.sku_code', 'i.unit_name'])
-            ->groupBy('delivery_id');
+        $deliveryItems = SO::deliveryLines($deliveries->pluck('id')->all());
 
         $userIds = array_filter([$so->created_by, $so->submitted_by, $so->approved_by, $so->rejected_by, $so->cancelled_by, $so->closed_by]);
         $userIds = array_merge($userIds, $deliveries->pluck('delivered_by')->all(), $deliveries->pluck('voided_by')->all());
@@ -277,24 +272,52 @@ class SalesOrderController extends Controller
         }, 'ยกเลิกใบส่งของและคืนสต็อกเรียบร้อย');
     }
 
-    /* ---------------- ค้นหา SKU ---------------- */
+    /* ---------------- ข้อมูลสินค้า (set) ---------------- */
 
-    /** ราคาขายล่าสุด / ยอดคงเหลือ / ยอดที่ส่งได้ (เมื่อระบุคลัง) ของ SKU */
+    /**
+     * ราคาขายล่าสุด / ราคาตั้งในเมนูสินค้า / จำนวน set ที่ทำได้ (รวมทุกคลัง และในคลังที่ระบุ)
+     * product_id = จากฟอร์ม SO (ส่วนประกอบปัจจุบัน), item_id = บรรทัดใน SO (ส่วนประกอบที่บันทึกไว้ในใบ ใช้ตอนส่งของ)
+     */
     public function sku(Request $request)
     {
         $request->validate([
-            'materials_id' => 'required|integer',
+            'product_id' => 'required_without:item_id|integer',
+            'item_id' => 'required_without:product_id|integer',
             'warehouse_id' => 'nullable|integer',
             'date' => 'nullable|date',
         ]);
-        $mid = (int) $request->materials_id;
         $date = $request->filled('date') ? $request->date : now()->toDateString();
 
+        $product = null;
+        if ($request->filled('item_id')) {
+            $item = DB::table('sales_order_items')->where('id', (int) $request->item_id)->first();
+            abort_unless($item, 404);
+            $parts = SO::itemParts($item);
+            $unit = $item->unit_name;
+        } else {
+            $pid = (int) $request->product_id;
+            $product = SO::products([$pid])->first();
+            abort_unless($product, 404);
+            $parts = SO::partsOf(SO::setComponents([$pid])[$pid] ?? []);
+            $unit = $product->unit_name;
+        }
+
+        $mids = array_values(array_unique(array_column($parts, 'materials_id')));
+        $available = null;
+        if ($request->filled('warehouse_id')) {
+            $stock = [];
+            foreach ($mids as $mid) {
+                $stock[$mid] = StockService::available($mid, (int) $request->warehouse_id, $date);
+            }
+            $available = SO::setsFrom($parts, $stock);
+        }
+
         return response()->json([
-            'last_price' => SO::lastPrice($mid),
-            'on_hand' => (int) (StockService::onHand([$mid])[$mid] ?? 0),
-            'available' => $request->filled('warehouse_id') ? StockService::available($mid, (int) $request->warehouse_id, $date) : null,
-            'unit_name' => DB::table('matreials')->where('id', $mid)->value('unit_name'),
+            'last_price' => $product ? SO::lastPrice((int) $product->id) : null,
+            'selling_price' => $product && $product->selling_price !== null ? (float) $product->selling_price : null,
+            'on_hand' => SO::setsFrom($parts, StockService::onHand($mids)),
+            'available' => $available,
+            'unit_name' => $unit,
         ]);
     }
 
@@ -323,15 +346,12 @@ class SalesOrderController extends Controller
         abort_unless($do, 404);
         $so = DB::table('sales_orders')->where('id', $do->sales_order_id)->first();
         abort_unless($so, 404);
-        $items = DB::table('sales_order_delivery_items as d')
-            ->join('sales_order_items as i', 'i.id', '=', 'd.sales_order_item_id')
-            ->where('d.delivery_id', $id)->orderBy('d.id')
-            ->get(['d.qty', 'd.detail', 'i.sku_code', 'i.name', 'i.unit_name']);
+        $lines = SO::deliveryLines([(int) $id])[(int) $id] ?? [];
         $users = DB::table('member')->whereIn('id', array_filter([$do->delivered_by]) ?: [0])->get(['id', 'username', 'name', 'last_name'])->keyBy('id');
         $warehouse = $do->warehouse_id_fk ? DB::table('warehouse')->where('id', $do->warehouse_id_fk)->first() : null;
         $company = PO::company();
 
-        $pdf = \PDF::loadView('backend.sales_order.delivery_pdf', compact('do', 'so', 'items', 'users', 'warehouse', 'company'), [], [
+        $pdf = \PDF::loadView('backend.sales_order.delivery_pdf', compact('do', 'so', 'lines', 'users', 'warehouse', 'company'), [], [
             'title' => 'ใบส่งของ ' . $do->delivery_no,
             'margin_top' => 10,
             'margin_bottom' => 12,

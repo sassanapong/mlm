@@ -66,6 +66,17 @@
   detail (JSON รายการ lot ที่ถูกตัด: stock_id, lot_number, lot_expired_date, amt)
 
 ### สินค้าในใบ
+> **เปลี่ยนแปลง 2026-12-14:** SO เลือกเป็น**สินค้า (set) จากเมนู Product** แทน SKU ให้ตรงกับที่ลูกค้าซื้อหน้าบ้าน
+> (migration `2026_12_14_000001_add_products_to_sales_order_items`)
+> - `sales_order_items.product_id` + `components` (JSON ส่วนประกอบ ณ วันบันทึก: materials_id, qty ต่อ set, sku_code, name, unit_name);
+>   บรรทัด set เก็บ `materials_id = 0`; รหัส/ชื่อ/หน่วยมาจาก `products.product_code` / `products_details.product_name` (lang 1) / `dataset_product_unit`
+> - ให้เลือกเฉพาะสินค้าที่ผูก SKU ใน `product_materals` แล้ว (ไม่สนใจสวิตช์ `stock_auto_deduct` ของหน้าบ้าน)
+> - ส่งของ: แตก set เป็น SKU × จำนวนต่อ set แล้วตัด FEFO ทีละ SKU; `sales_order_delivery_items` หนึ่งแถวต่อ SKU (`qty` = จำนวน SKU, `set_qty` = จำนวน set)
+>   `delivered_qty` นับเป็น set; ยกเลิก DO ลดตาม `set_qty`
+> - ราคาตั้งต้น = ราคาขาย SO ล่าสุดของ set นั้น ถ้าไม่มีใช้ `products_cost.selling_price`
+> - บรรทัดเก่าแบบ SKU (`product_id` null) ยังเปิดดู/ส่งของ/ยกเลิก DO ได้ตามเดิม; แก้ร่างเก่าต้องเลือก set ใหม่
+>
+> ข้อด้านล่างคือแบบเดิม (SKU) เก็บไว้อ้างอิง
 - เลือกจาก SKU (`matreials`) แบบเดียวกับ PO — สต็อกนับที่ SKU อยู่แล้ว
 - **หน่วยล็อกตามหน่วยของ SKU** (`matreials.unit_name`) แก้ไม่ได้ในฟอร์ม; service เขียน unit_name จาก SKU เสมอ
   (ต่างจาก PO ที่ปล่อย free text) — qty = หน่วยเดียวกับที่ตัดสต็อก (ผู้ใช้เลือก)

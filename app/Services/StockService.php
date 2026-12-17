@@ -13,14 +13,17 @@ use Illuminate\Support\Facades\DB;
  *
  * - สต็อกนับที่ SKU ไม่ใช่ที่สินค้าขาย (SKU เดียวใช้ได้หลายสินค้า เช่น ขายแบบห่อ และแบบลัง)
  * - ตัดสต็อกเฉพาะสินค้าที่เปิด "ตัดสต็อกอัตโนมัติ" (products.stock_auto_deduct)
- * - ตัดเมื่อบิลเข้าสถานะชำระแล้ว (PAID_STATUSES) / คืนเมื่อบิลถูกยกเลิก (CANCEL_STATUSES)
- * - ตัดแบบ FIFO ตามวันหมดอายุ lot; ถ้าไม่พอ ส่วนที่ขาดไปติดลบที่ lot "NO-LOT" (ไม่ทำให้การชำระเงินล้ม)
- * - stock.allow_negative (ค่าเริ่มต้น เปิด) = ลูกค้าสั่งเกินสต็อกได้ ไม่ถูกบล็อกที่ตะกร้า/ชำระเงิน
+ * - ยอดจอง (reserved): บิลที่ชำระแล้วแต่ยังไม่ส่ง (RESERVE_STATUSES) + SO ที่อนุมัติแล้วส่วนที่ยังไม่ส่ง
+ *   คำนวณสดจากเอกสาร ไม่เก็บเป็นตัวเลขแยก (db_stocks/db_orders เป็น MyISAM rollback ไม่ได้ ยอดที่เก็บแยกจะเพี้ยน)
+ * - ตัดสต็อกจริงเมื่อส่งของ: บิล = กรอกเลขขนส่ง (shipOrder), SO = ออกใบส่งของ / คืนเมื่อบิลถูกยกเลิก (CANCEL_STATUSES)
+ * - ตัดแบบ FIFO ตามวันหมดอายุ lot; สต็อกไม่พอ = ส่งของไม่ได้ (ไม่ให้ยอดคงเหลือติดลบ)
+ * - stock.allow_negative (ค่าเริ่มต้น เปิด) = ลูกค้า "สั่ง" เกินสต็อกได้ ไม่ถูกบล็อกที่ตะกร้า/ชำระเงิน (ไม่มีผลกับการส่งของ)
  * - บิลก่อนเปิดใช้ระบบ (id <= stock.order_cutoff_id) จะไม่ถูกตัดย้อนหลัง
  */
 class StockService
 {
-    const PAID_STATUSES = [4, 5, 6, 7];
+    const RESERVE_STATUSES = [4, 5, 6]; // ชำระแล้ว ยังไม่ส่ง = จอง
+    const SHIPPED_STATUS = 7;           // กรอกเลขขนส่งแล้ว = ตัดสต็อกจริง
     const CANCEL_STATUSES = [2, 3, 8];
     const SHORTAGE_LOT = 'NO-LOT';
 
@@ -38,6 +41,12 @@ class StockService
             static::$allowNegative = $v === null || (string) $v !== '0';
         }
         return static::$allowNegative;
+    }
+
+    /** ล้างค่า setting ที่ cache ไว้ใน process (ใช้ใน test หรือหลังเปลี่ยน app_settings) */
+    public static function flushSettings(): void
+    {
+        static::$allowNegative = null;
     }
 
     /* ------------------------------------------------------------------
@@ -63,6 +72,85 @@ class StockService
             $out[$id] = (int) ($rows[$id] ?? 0);
         }
         return $out;
+    }
+
+    /**
+     * ยอดสั่ง (จองไว้) ที่ยังไม่ได้ส่งของ [materials_id => ['order' => บิลหน้าบ้าน, 'so' => ใบสั่งขาย, 'total' => รวม]]
+     */
+    public static function reserved(array $materialIds): array
+    {
+        if (!$materialIds) {
+            return [];
+        }
+
+        $codes = DB::table('db_orders as o')
+            ->leftJoin('stock_order_deductions as d', 'd.order_id', '=', 'o.id')
+            ->where('o.id', '>', static::cutoffOrderId())
+            ->whereIn('o.order_status_id_fk', self::RESERVE_STATUSES)
+            ->where(function ($q) {
+                $q->whereNull('d.id')->orWhere('d.status', '!=', 'deducted');
+            })
+            ->pluck('o.code_order')->all();
+        $order = static::orderNeed($codes);
+
+        $so = [];
+        $items = DB::table('sales_order_items as i')
+            ->join('sales_orders as s', 's.id', '=', 'i.sales_order_id')
+            ->whereIn('s.status', ['approved', 'partial'])
+            ->whereColumn('i.delivered_qty', '<', 'i.qty')
+            ->get(['i.*']);
+        foreach ($items as $item) {
+            $left = (int) $item->qty - (int) $item->delivered_qty;
+            foreach (SalesOrderService::itemParts($item) as $part) {
+                $mid = $part['materials_id'];
+                $so[$mid] = ($so[$mid] ?? 0) + $left * $part['per'];
+            }
+        }
+
+        $out = [];
+        foreach ($materialIds as $id) {
+            $o = $order[$id] ?? 0;
+            $s = $so[$id] ?? 0;
+            $out[$id] = ['order' => $o, 'so' => $s, 'total' => $o + $s];
+        }
+        return $out;
+    }
+
+    /** ยอดที่ยังขายได้ = คงเหลือ - จองไว้ [materials_id => amt] (ติดลบได้ถ้ารับออเดอร์เกินสต็อก) */
+    public static function sellable(array $materialIds): array
+    {
+        $out = static::onHand($materialIds);
+        foreach (static::reserved($materialIds) as $id => $r) {
+            $out[$id] -= $r['total'];
+        }
+        return $out;
+    }
+
+    /** SKU ที่บิลหน้าบ้านต้องใช้รวมกัน (เฉพาะสินค้าที่เปิดตัดสต็อก) [materials_id => amt] */
+    protected static function orderNeed(array $codeOrders): array
+    {
+        $lines = [];
+        foreach (array_chunk($codeOrders, 1000) as $chunk) {
+            $rows = DB::table('db_order_products_list')
+                ->whereIn('code_order', $chunk)
+                ->whereNull('deleted_at')
+                ->groupBy('product_id_fk')
+                ->select('product_id_fk', DB::raw('SUM(amt) as amt'))
+                ->pluck('amt', 'product_id_fk');
+            foreach ($rows as $pid => $amt) {
+                $lines[$pid] = ($lines[$pid] ?? 0) + (int) $amt;
+            }
+        }
+
+        $need = [];
+        foreach (static::components(array_keys($lines)) as $pid => $parts) {
+            foreach ($parts as $mid => $qty) {
+                $need[$mid] = ($need[$mid] ?? 0) + $qty * $lines[$pid];
+            }
+        }
+        return array_filter($need, function ($amt) {
+            return $amt > 0;
+        });
     }
 
     /** ส่วนประกอบของสินค้า [product_id => [materials_id => qty ต่อชุด]] */
@@ -99,7 +187,7 @@ class StockService
         foreach ($components as $items) {
             $materialIds = array_merge($materialIds, array_keys($items));
         }
-        $stock = static::onHand($materialIds);
+        $stock = static::sellable($materialIds);
 
         $out = [];
         foreach ($components as $pid => $items) {
@@ -119,7 +207,7 @@ class StockService
     public static function validateItems(array $items): ?string
     {
         if (static::allowNegative()) {
-            return null; // ขายเกินได้ ส่วนที่ขาดจะติดลบตอนตัดสต็อก
+            return null; // สั่งเกินสต็อกได้ (จะส่งของได้เมื่อรับสินค้าเข้าพอแล้ว)
         }
         $items = array_filter($items, function ($qty) {
             return (int) $qty > 0;
@@ -139,7 +227,7 @@ class StockService
                 $need[$mid] = ($need[$mid] ?? 0) + $qty * (int) $items[$pid];
             }
         }
-        $stock = static::onHand(array_keys($need));
+        $stock = static::sellable(array_keys($need));
 
         foreach ($components as $pid => $parts) {
             foreach ($parts as $mid => $qty) {
@@ -166,8 +254,9 @@ class StockService
             ->get(['m.id', 'm.sku_code', 'm.materials_name', 'm.barcode', 'm.unit_name', 'm.alert_qty', 'pm.matreials_count']);
 
         $stock = static::onHand($rows->pluck('id')->all());
+        $sellable = static::sellable($rows->pluck('id')->all());
 
-        $items = $rows->map(function ($r) use ($stock) {
+        $items = $rows->map(function ($r) use ($stock, $sellable) {
             $onHand = $stock[$r->id] ?? 0;
             return [
                 'materials_id' => $r->id,
@@ -178,7 +267,8 @@ class StockService
                 'qty' => (int) $r->matreials_count,
                 'alert_qty' => (int) $r->alert_qty,
                 'on_hand' => $onHand,
-                'state' => static::state($onHand, (int) $r->alert_qty),
+                'sellable' => $sellable[$r->id],
+                'state' => static::state($sellable[$r->id], (int) $r->alert_qty),
             ];
         })->all();
 
@@ -188,13 +278,13 @@ class StockService
         ];
     }
 
-    /** ok | low | out */
-    public static function state(int $onHand, int $alertQty): string
+    /** ok | low | out — $qty = ยอดคงเหลือหักยอดจอง (sellable) เพื่อให้เตือนก่อนของขาด */
+    public static function state(int $qty, int $alertQty): string
     {
-        if ($onHand <= 0) {
+        if ($qty <= 0) {
             return 'out';
         }
-        return $onHand <= $alertQty ? 'low' : 'ok';
+        return $qty <= $alertQty ? 'low' : 'ok';
     }
 
     /* ------------------------------------------------------------------
@@ -216,8 +306,9 @@ class StockService
             ->orderBy('materials_name')
             ->get(['id', 'sku_code', 'materials_name', 'barcode', 'unit_name', 'alert_qty', 'status']);
         $stock = static::onHand($rows->pluck('id')->all());
+        $sellable = static::sellable($rows->pluck('id')->all());
 
-        return $rows->map(function ($m) use ($stock) {
+        return $rows->map(function ($m) use ($stock, $sellable) {
             $onHand = $stock[$m->id] ?? 0;
             return [
                 'id' => (int) $m->id,
@@ -227,7 +318,8 @@ class StockService
                 'unit_name' => $m->unit_name,
                 'alert_qty' => (int) $m->alert_qty,
                 'on_hand' => $onHand,
-                'state' => static::state($onHand, (int) $m->alert_qty),
+                'sellable' => $sellable[$m->id],
+                'state' => static::state($sellable[$m->id], (int) $m->alert_qty),
                 'active' => (int) $m->status === 1,
                 'label' => ($m->sku_code ? $m->sku_code . ' - ' : '') . $m->materials_name,
             ];
@@ -412,12 +504,13 @@ class StockService
 
     /**
      * ตัดสต็อกแบบ FIFO ตามวันหมดอายุ (lot ไม่มีวันหมดอายุท้ายสุด แล้วตาม id) เฉพาะ lot ที่นับใน available()
-     * ไม่พอ → throw RuntimeException โดยไม่แตะสต็อก (ผู้เรียกควรเช็ค available() ก่อน)
+     * ไม่พอ: $allowNegative = false → throw RuntimeException โดยไม่แตะสต็อก (ผู้เรียกควรเช็ค available() ก่อน)
+     *        $allowNegative = true  → ส่วนที่ขาดตัดจาก lot NO-LOT ของคลังนี้ (ติดลบ) และอยู่ใน detail ด้วย คืนได้ด้วย restore()
      * $ref: table, id, doc_no, ref_doc, doc_date, note
      * $branchId ไม่ใช้กรอง lot (ยอดที่ส่งได้นับตามคลังเท่านั้น ให้ตรงกับ available())
      * คืน [['stock_id' => int, 'lot_number' => ?string, 'lot_expired_date' => ?string, 'amt' => int], ...]
      */
-    public static function issue(int $materialId, int $branchId, int $warehouseId, int $amt, string $onDate, array $ref): array
+    public static function issue(int $materialId, int $branchId, int $warehouseId, int $amt, string $onDate, array $ref, bool $allowNegative = false): array
     {
         if ($amt <= 0) {
             return [];
@@ -430,7 +523,7 @@ class StockService
             ->get();
 
         $have = (int) $lots->sum('amt');
-        if ($have < $amt) {
+        if ($have < $amt && !$allowNegative) {
             throw new \RuntimeException('สต็อกไม่พอส่งของ (ต้องการ ' . $amt . ' มีที่ส่งได้ ' . $have . ')');
         }
 
@@ -451,6 +544,18 @@ class StockService
                 'amt' => $take,
             ];
             $left -= $take;
+        }
+
+        if ($left > 0) {
+            $lot = static::shortageLot($materialId, $warehouseId, $branchId);
+            DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt - ' . $left), 'updated_at' => now()]);
+            static::movement($lot, $left, 2, $ref, $note . ' (สต็อกไม่พอ ติดลบ)');
+            $detail[] = [
+                'stock_id' => (int) $lot->id,
+                'lot_number' => $lot->lot_number,
+                'lot_expired_date' => null,
+                'amt' => $left,
+            ];
         }
         return $detail;
     }
@@ -494,7 +599,7 @@ class StockService
     }
 
     /* ------------------------------------------------------------------
-     | ตัด / คืนสต็อกตามสถานะบิล
+     | ส่งของตามบิลหน้าบ้าน + ตัด / คืนสต็อกตามสถานะบิล
      * ------------------------------------------------------------------ */
 
     public static function cutoffOrderId(): int
@@ -503,6 +608,55 @@ class StockService
             static::$cutoff = (int) DB::table('app_settings')->where('key', 'stock.order_cutoff_id')->value('value');
         }
         return static::$cutoff;
+    }
+
+    /**
+     * ส่งของตามบิลหน้าบ้าน: ตัดสต็อกจริง แล้วบันทึกเลขขนส่ง ($tracking: tracking_no, tracking_type) + สถานะส่งแล้ว
+     * สต็อกไม่พอ / บิลยังไม่ชำระหรือยกเลิกแล้ว → throw RuntimeException โดยไม่บันทึกอะไร
+     * บิลที่ส่งแล้ว = แก้เลขขนส่งอย่างเดียว; บิลก่อนเปิดใช้ระบบสต็อก = ไม่ตัดสต็อก
+     */
+    public static function shipOrder(string $codeOrder, array $tracking): void
+    {
+        static::withLock(function () use ($codeOrder, $tracking) {
+            DB::transaction(function () use ($codeOrder, $tracking) {
+                $order = DB::table('db_orders')->where('code_order', $codeOrder)->lockForUpdate()->first(['id', 'code_order', 'order_status_id_fk']);
+                if (!$order) {
+                    throw new \RuntimeException('ไม่พบคำสั่งซื้อ ' . $codeOrder);
+                }
+                $status = (int) $order->order_status_id_fk;
+                if ($status !== self::SHIPPED_STATUS) {
+                    if (!in_array($status, self::RESERVE_STATUSES, true)) {
+                        throw new \RuntimeException('คำสั่งซื้อ ' . $codeOrder . ' ยังไม่ชำระเงินหรือถูกยกเลิก ส่งของไม่ได้');
+                    }
+                    $rec = DB::table('stock_order_deductions')->where('order_id', $order->id)->lockForUpdate()->first();
+                    if ($order->id > static::cutoffOrderId() && !($rec && $rec->status === 'deducted')) {
+                        $short = static::shortage(static::orderNeed([$order->code_order]));
+                        if ($short) {
+                            throw new \RuntimeException('สต็อกไม่พอส่งคำสั่งซื้อ ' . $codeOrder . ': ' . implode(', ', $short));
+                        }
+                        static::deduct($order, $rec);
+                    }
+                }
+                DB::table('db_orders')->where('id', $order->id)->update($tracking + [
+                    'order_status_id_fk' => self::SHIPPED_STATUS,
+                    'updated_at' => now(),
+                ]);
+            });
+        });
+    }
+
+    /** SKU ที่คงเหลือไม่พอกับ $need [materials_id => amt] คืนรายการข้อความ (ว่าง = พอ) */
+    protected static function shortage(array $need): array
+    {
+        $stock = static::onHand(array_keys($need));
+        $out = [];
+        foreach ($need as $mid => $amt) {
+            if ($stock[$mid] < $amt) {
+                $m = DB::table('matreials')->where('id', $mid)->first();
+                $out[] = '"' . ($m->materials_name ?? '#' . $mid) . '" ต้องใช้ ' . number_format($amt) . ' เหลือ ' . number_format($stock[$mid]);
+            }
+        }
+        return $out;
     }
 
     /** เรียกได้ทุกจุดที่สถานะบิลเปลี่ยน — ห้ามทำให้งานหลักล้ม */
@@ -515,7 +669,10 @@ class StockService
         }
     }
 
-    /** ทำให้สต็อกตรงกับสถานะบิล (idempotent) คืน 'deducted' | 'returned' | null */
+    /**
+     * ทำให้สต็อกตรงกับสถานะบิล (idempotent) คืน 'deducted' | 'returned' | 'short' (ส่งแล้วแต่สต็อกไม่พอตัด) | null
+     * บิลที่ตัดไปแล้วแต่ยังไม่ส่ง (ตัดตั้งแต่ชำระเงินตามระบบเดิม) จะคืนสต็อกแล้วกลับไปนับเป็นยอดจอง
+     */
     public static function syncOrder(int $orderId): ?string
     {
         if ($orderId <= static::cutoffOrderId()) {
@@ -533,12 +690,19 @@ class StockService
                 $rec = DB::table('stock_order_deductions')->where('order_id', $orderId)->lockForUpdate()->first();
                 $isDeducted = $rec && $rec->status === 'deducted';
 
-                if (in_array($status, self::PAID_STATUSES, true) && !$isDeducted) {
+                if ($status === self::SHIPPED_STATUS && !$isDeducted) {
+                    if (static::shortage(static::orderNeed([$order->code_order]))) {
+                        return 'short';
+                    }
                     static::deduct($order, $rec);
                     return 'deducted';
                 }
-                if (in_array($status, self::CANCEL_STATUSES, true) && $isDeducted) {
-                    static::giveBack($order, $rec);
+                if ($isDeducted && in_array($status, self::RESERVE_STATUSES, true)) {
+                    static::giveBack($order, $rec, 'คืนสต็อกเป็นยอดจอง (ยังไม่ได้ส่งของ)');
+                    return 'returned';
+                }
+                if ($isDeducted && in_array($status, self::CANCEL_STATUSES, true)) {
+                    static::giveBack($order, $rec, 'คืนสต็อกจากการยกเลิกคำสั่งซื้อ');
                     return 'returned';
                 }
                 return null;
@@ -557,22 +721,10 @@ class StockService
         ];
     }
 
+    /** ผู้เรียกต้องเช็ค shortage() ก่อน */
     protected static function deduct($order, $rec): void
     {
-        $lines = DB::table('db_order_products_list')
-            ->where('code_order', $order->code_order)
-            ->whereNull('deleted_at')
-            ->groupBy('product_id_fk')
-            ->select('product_id_fk', DB::raw('SUM(amt) as amt'))
-            ->pluck('amt', 'product_id_fk')
-            ->all();
-
-        $need = [];
-        foreach (static::components(array_keys($lines)) as $pid => $parts) {
-            foreach ($parts as $mid => $qty) {
-                $need[$mid] = ($need[$mid] ?? 0) + $qty * (int) $lines[$pid];
-            }
-        }
+        $need = static::orderNeed([$order->code_order]);
 
         $detail = [];
         foreach ($need as $mid => $amount) {
@@ -596,13 +748,6 @@ class StockService
                 $detail[] = ['stock_id' => $lot->id, 'materials_id' => $mid, 'amt' => $take];
                 $left -= $take;
             }
-
-            if ($left > 0) {
-                $lot = static::shortageLot($mid);
-                DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt - ' . $left), 'updated_at' => now()]);
-                static::movement($lot, $left, 2, static::orderRef($order), 'ตัดสต็อกอัตโนมัติ (สต็อกไม่พอ ติดลบ)');
-                $detail[] = ['stock_id' => $lot->id, 'materials_id' => $mid, 'amt' => $left];
-            }
         }
 
         $data = [
@@ -619,7 +764,7 @@ class StockService
         }
     }
 
-    protected static function giveBack($order, $rec): void
+    protected static function giveBack($order, $rec, string $note): void
     {
         foreach ((array) json_decode($rec->detail, true) as $d) {
             $lot = DB::table('db_stocks')->where('id', $d['stock_id'])->lockForUpdate()->first();
@@ -627,7 +772,7 @@ class StockService
                 continue;
             }
             DB::table('db_stocks')->where('id', $lot->id)->update(['amt' => DB::raw('amt + ' . (int) $d['amt']), 'updated_at' => now()]);
-            static::movement($lot, (int) $d['amt'], 1, static::orderRef($order), 'คืนสต็อกจากการยกเลิกคำสั่งซื้อ');
+            static::movement($lot, (int) $d['amt'], 1, static::orderRef($order), $note);
         }
         DB::table('stock_order_deductions')->where('id', $rec->id)->update([
             'status' => 'returned',
@@ -636,12 +781,19 @@ class StockService
         ]);
     }
 
-    /** lot สำหรับยอดที่ตัดเกินสต็อก (ติดลบ) ของ SKU นั้น */
-    protected static function shortageLot(int $materialId)
+    /**
+     * lot สำหรับยอดที่ตัดเกินสต็อก (ติดลบ) ของ SKU นั้น
+     * ไม่ระบุคลัง (ออเดอร์หน้าบ้าน) = NO-LOT ตัวไหนก็ได้ของ SKU / สร้างในคลังแรก
+     * ระบุคลัง (ส่งของ SO) = NO-LOT ของคลังนั้น / สร้างในคลังนั้น
+     */
+    protected static function shortageLot(int $materialId, ?int $warehouseId = null, ?int $branchId = null)
     {
         $lot = DB::table('db_stocks')
             ->where('materials_id_fk', $materialId)
             ->where('lot_number', self::SHORTAGE_LOT)
+            ->when($warehouseId, function ($q) use ($warehouseId) {
+                $q->where('warehouse_id_fk', $warehouseId);
+            })
             ->whereNull('deleted_at')
             ->lockForUpdate()
             ->first();
@@ -649,7 +801,9 @@ class StockService
             return $lot;
         }
 
-        $warehouse = DB::table('warehouse')->where('status', 1)->whereNull('deleted_at')->orderBy('id')->first();
+        $warehouse = $warehouseId
+            ? (object) ['id' => $warehouseId, 'branch_id_fk' => $branchId ?: DB::table('warehouse')->where('id', $warehouseId)->value('branch_id_fk')]
+            : DB::table('warehouse')->where('status', 1)->whereNull('deleted_at')->orderBy('id')->first();
         $id = DB::table('db_stocks')->insertGetId([
             'business_location_id_fk' => 1,
             'branch_id_fk' => $warehouse->branch_id_fk ?? 0,
@@ -695,29 +849,30 @@ class StockService
         ]);
     }
 
-    /** ตามเก็บบิลที่ยังไม่ได้ตัด / ถูกยกเลิกหลังตัด (ใช้กับ scheduler) */
+    /** ตามเก็บบิลที่ส่งแล้วแต่ยังไม่ได้ตัด / ตัดแล้วแต่ยังไม่ส่งหรือถูกยกเลิก (ใช้กับ scheduler) */
     public static function reconcile(int $limit = 500): array
     {
-        $result = ['deducted' => 0, 'returned' => 0, 'errors' => 0];
+        $result = ['deducted' => 0, 'returned' => 0, 'short' => 0, 'errors' => 0];
 
         $pending = DB::table('db_orders as o')
             ->leftJoin('stock_order_deductions as d', 'd.order_id', '=', 'o.id')
             ->where('o.id', '>', static::cutoffOrderId())
-            ->whereIn('o.order_status_id_fk', self::PAID_STATUSES)
+            ->where('o.order_status_id_fk', self::SHIPPED_STATUS)
             ->where(function ($q) {
                 $q->whereNull('d.id')->orWhere('d.status', '!=', 'deducted');
             })
             ->limit($limit)
             ->pluck('o.id');
 
-        $cancelled = DB::table('stock_order_deductions as d')
+        $giveBack = DB::table('stock_order_deductions as d')
             ->join('db_orders as o', 'o.id', '=', 'd.order_id')
             ->where('d.status', 'deducted')
-            ->whereIn('o.order_status_id_fk', self::CANCEL_STATUSES)
+            ->whereIn('o.order_status_id_fk', array_merge(self::CANCEL_STATUSES, self::RESERVE_STATUSES))
             ->limit($limit)
             ->pluck('o.id');
 
-        foreach ($pending->merge($cancelled)->unique() as $id) {
+        // คืนก่อนตัด เพื่อให้ยอดคงเหลือถูกต้องตอนเช็คว่าพอตัดหรือไม่
+        foreach ($giveBack->merge($pending)->unique() as $id) {
             try {
                 $r = static::syncOrder((int) $id);
                 if ($r) {

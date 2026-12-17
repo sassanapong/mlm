@@ -130,11 +130,11 @@ class RoutesPermissionTest extends TestCase
     public function test_store_then_show_renders()
     {
         $this->actingAdmin(1, true);
-        $sku = $this->makeSku('S1', 'ห่อ');
+        $set = $this->makeSet('P1', [$this->makeSku('S1', 'ห่อ') => 2]);
         $payload = [
             'customer_name' => 'ลูกค้า ก', 'order_date' => now()->toDateString(), 'vat_mode' => 'exclude', 'vat_rate' => 7,
             'discount' => 0, 'action' => 'draft',
-            'items' => [['materials_id' => $sku, 'qty' => 2, 'unit_price' => 50]],
+            'items' => [['product_id' => $set, 'qty' => 2, 'unit_price' => 50]],
         ];
         $c = app(SalesOrderController::class);
         $resp = $c->store(\Illuminate\Http\Request::create('/x', 'POST', $payload));
@@ -155,11 +155,11 @@ class RoutesPermissionTest extends TestCase
     public function test_validation_rejects_zero_qty()
     {
         $this->actingAdmin(1, true);
-        $sku = $this->makeSku('S1', 'ห่อ');
+        $set = $this->makeSet('P1', [$this->makeSku('S1', 'ห่อ') => 1]);
         $this->expectException(\Illuminate\Validation\ValidationException::class);
         app(SalesOrderController::class)->store(\Illuminate\Http\Request::create('/x', 'POST', [
             'customer_name' => 'a', 'order_date' => now()->toDateString(), 'vat_mode' => 'none',
-            'items' => [['materials_id' => $sku, 'qty' => 0, 'unit_price' => 5]],
+            'items' => [['product_id' => $set, 'qty' => 0, 'unit_price' => 5]],
         ]));
     }
 

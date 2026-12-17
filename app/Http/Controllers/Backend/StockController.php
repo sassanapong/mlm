@@ -6,6 +6,7 @@ use App\Branch;
 use App\Http\Controllers\Controller;
 use App\Matreials;
 use App\Products;
+use App\Services\StockService;
 use App\Stock;
 use App\StockMovement;
 use App\Warehouse;
@@ -63,6 +64,8 @@ class StockController extends Controller
             ->OrderBy('updated_at', 'DESC')
             ->get();
 
+
+        $reserved = StockService::reserved($data->pluck('materials_id_fk')->all());
 
         return DataTables::of($data)
             ->setRowClass('intro-x py-4 h-24 zoom-in')
@@ -189,6 +192,11 @@ class StockController extends Controller
                     $btn_info_arr[] =  $val['lot_number'];
                 }
                 return $btn_info_arr;
+            })
+
+            // ยอดสั่ง (จองไว้) ของ SKU นี้ รวมทุกคลัง
+            ->addColumn('reserved', function ($query) use ($reserved) {
+                return $reserved[$query->materials_id_fk]['total'] ?? 0;
             })
 
             ->addColumn('card_product_id', function ($query) {
