@@ -116,15 +116,16 @@
                             </div>
                         </div>
                         <div class="col-span-12">
-                            <span class="text-danger role_err _err"></span>
+                            <span class="text-danger position_id_err _err"></span>
                             <div class="form-inline">
                                 <label for="" class="mr-2 ">ตำแหน่ง : </label>
-                                <select name="role" class="w-32 form-select box  sm:mt-0">
-                                    <option selected disabled>ตำแหน่ง</option>
-                                    <option value="MB">MB</option>
-                                    <option value="MO">MO</option>
-                                    <option value="MG">MG</option>
+                                <select name="position_id" class="w-48 form-select box  sm:mt-0">
+                                    <option value="" selected disabled>เลือกตำแหน่ง</option>
+                                    @foreach($positions as $p)
+                                        <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                    @endforeach
                                 </select>
+                                <a href="{{ route('admin_position') }}" class="ml-3 text-primary text-xs">จัดการตำแหน่งและสิทธิ์เมนู</a>
                             </div>
                         </div>
                     </div> <!-- END: Modal Body -->
@@ -238,6 +239,18 @@
 <script src="https://cdn.datatables.net/buttons/2.3.2/js/dataTables.buttons.min.js"></script>
     {{-- BEGIN DataTable --}}
     <script>
+        const POSITIONS = @json($positions->map(function ($p) { return ['id' => $p->id, 'name' => $p->name]; })->values());
+        function changePosition(id, el) {
+            var prev = el.getAttribute('data-prev');
+            $.post("{{ route('member_change_position') }}", { _token: "{{ csrf_token() }}", id: id, position_id: el.value })
+                .done(function (r) {
+                    if (r.status === 'success') { Swal.fire({ icon: 'success', title: 'เปลี่ยนตำแหน่งแล้ว', timer: 1200, showConfirmButton: false }); }
+                    else { Swal.fire({ icon: 'error', title: r.message || 'เปลี่ยนตำแหน่งไม่ได้' }).then(function () { table_Member.draw(false); }); }
+                })
+                .fail(function () { Swal.fire({ icon: 'error', title: 'เปลี่ยนตำแหน่งไม่ได้' }).then(function () { table_Member.draw(false); }); });
+        }
+    </script>
+    <script>
         $(function() {
             table_Member = $('#table_Member').DataTable({
                 searching: false,
@@ -313,12 +326,7 @@
                         className: "table-report__action",
                     },
                     {
-                        data: "credit",
-                        title: "เครดิต",
-                        className: "table-report__action",
-                    },
-                    {
-                        data: "role",
+                        data: "position_id",
                         title: "ตำแหน่ง",
                         className: "table-report__action",
                     },
@@ -375,11 +383,16 @@
                         icon = '<i class="fa-solid fa-user-large"></i>'
                         icon_bg = 'bg-success'
                     }
-                    $('td:nth-child(7)', nRow).html(
+                    var posOpts = POSITIONS.map(function(p) {
+                        return `<option value="${p.id}" ${p.id == aData['position_id'] ? 'selected' : ''}>${p.name}</option>`;
+                    }).join('');
+                    $('td:nth-child(5)', nRow).html(
+                        `<select class="form-select form-select-sm w-40" onchange="changePosition(${id}, this)"><option value="" ${aData['position_id'] ? 'hidden' : 'selected'}>ยังไม่กำหนด (เห็นทุกเมนู)</option>${posOpts}</select>`);
+                    $('td:nth-child(6)', nRow).html(
                         ` <div class="${status_bg}"> ${text_status} </div> `)
 
                     // Action
-                    $('td:nth-child(8)', nRow).html(
+                    $('td:nth-child(7)', nRow).html(
                         `
                     <a data-tw-toggle="modal" data-tw-target="#edit_password" onclick="get_data_edit(${id})" class="btn btn-sm btn-warning mr-2 "><i class="fa-solid fa-pen-to-square"></i></a>
                      <a onclick="checkDelete('${id}','${name}','${edit_text_status}' ,'${edit_status}')" class="btn btn-sm ${icon_bg} text-white"> ${icon}</a>`

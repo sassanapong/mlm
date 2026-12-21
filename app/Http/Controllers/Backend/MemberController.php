@@ -17,7 +17,7 @@ class MemberController extends Controller
 
     public function index(Request $request)
     {
-        return view('backend/member/index');
+        return view('backend/member/index', ['positions' => \App\AdminPosition::orderBy('sort')->orderBy('id')->get()]);
     }
 
     public function get_data_member(Request $request)
@@ -48,9 +48,6 @@ class MemberController extends Controller
 
         return DataTables::of($data)
             ->setRowClass('intro-x py-4 h-20 zoom-in box')
-            ->editColumn('credit', function ($query) {
-                return  number_format($query->credit) . "" . " แต้ม";
-            })
             ->make(true);
     }
 
@@ -67,7 +64,7 @@ class MemberController extends Controller
                 'last_name' => 'required',
                 'phone' => 'required',
 
-                'role' => 'required',
+                'position_id' => 'required|exists:admin_positions,id',
             ],
             [
                 'username.required' => 'กรุณากรอกข้อมูล',
@@ -78,7 +75,8 @@ class MemberController extends Controller
                 'last_name.required' => 'กรุณากรอกข้อมูล',
                 'phone.required' => 'กรุณากรอกข้อมูล',
 
-                'role.required' => 'กรุณากรอกข้อมูล',
+                'position_id.required' => 'กรุณาเลือกตำแหน่ง',
+                'position_id.exists' => 'ตำแหน่งไม่ถูกต้อง',
             ]
         );
 
@@ -90,7 +88,8 @@ class MemberController extends Controller
                 'name' => $request->name,
                 'last_name' => $request->last_name,
                 'phone' => $request->phone,
-                'role' => $request->role,
+                'role' => \App\AdminPosition::find($request->position_id)->name,
+                'position_id' => (int) $request->position_id,
                 'status' => 1,
             ];
 
@@ -103,6 +102,24 @@ class MemberController extends Controller
         return response()->json(['error' => $validator->errors()]);
     }
 
+
+    // เปลี่ยนตำแหน่งของผู้ดูแล (ตำแหน่งตัวเองเปลี่ยนไม่ได้ กันล็อกตัวเองออก)
+    public function change_position(Request $request)
+    {
+        $m = Member::find($request->id);
+        $p = \App\AdminPosition::find($request->position_id);
+        if (!$m || !$p) {
+            return response()->json(['status' => 'fail', 'message' => 'ไม่พบข้อมูล']);
+        }
+        if ((int) $m->id === (int) \Illuminate\Support\Facades\Auth::guard('admin')->id()) {
+            return response()->json(['status' => 'fail', 'message' => 'เปลี่ยนตำแหน่งของตัวเองไม่ได้']);
+        }
+        $m->position_id = $p->id;
+        $m->role = $p->name;
+        $m->save();
+
+        return response()->json(['status' => 'success']);
+    }
 
     public function data_edit_password(Request $request)
     {

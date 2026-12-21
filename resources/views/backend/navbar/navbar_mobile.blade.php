@@ -31,26 +31,32 @@
 
         --}}
 
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['CustomerAll', 'check_doc', 'Issue', 'promotion_help']))
+<li>
 
             <a href="javascript:;" class="menu">
                 <div class="menu__icon"> <i data-lucide="home"></i> </div>
                 <div class="menu__title">  Customer Service  <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="">
-                <li>
+                @if(\App\Support\AdminMenu::show('CustomerAll'))
+<li>
                     <a href="{{route('CustomerAll')}}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> ระบบบริการสมาชิก </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('check_doc'))
+<li>
                     <a href="{{ route('check_doc') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> ตรวจเอกสาร </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('Issue'))
+<li>
                     <a href="{{ route('Issue') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="mail" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> แจ้งปัญหา
@@ -58,7 +64,9 @@
                         </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('promotion_help'))
+<li>
                     <a href="{{ route('promotion_help') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="heart" class="menu__sub-icon "></i> </div>
                         <div class="menu__title "> โปรโมชั่นเพื่อนช่วยเพื่อน
@@ -66,52 +74,67 @@
                         </div>
                     </a>
                 </li>
+@endif
             </ul>
         </li>
+@endif
 
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['admin_position', 'products', 'product_category', 'product_unit', 'product_size', 'materials']))
+<li>
 
             <a href="javascript:;" class="menu">
                 <div class="menu__icon"> <i data-lucide="home"></i> </div>
                 <div class="menu__title"> จัดการสินค้า  <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="">
-                <li>
-                    <a href="" class="menu">
+                @if(\App\Support\AdminMenu::show('admin_position'))
+<li>
+                    <a href="{{ route('admin_position') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> กลุ่มสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('products'))
+<li>
                     <a href="{{ route('products') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> จัดการสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('product_category'))
+<li>
                     <a href="{{ route('product_category') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> หมวดหมู่สินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('product_unit'))
+<li>
                     <a href="{{ route('product_unit') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> หน่วยสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('product_size'))
+<li>
                     <a href="{{ route('product_size') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> ขนาดสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('materials'))
+<li>
                     <a href="{{ route('materials') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> วัตถุดิบ </div>
                     </a>
                 </li>
+@endif
                 {{-- <li>
                     <a href="" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
@@ -120,119 +143,141 @@
                 </li> --}}
             </ul>
         </li>
+@endif
 
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['receive', 'takeout', 'stock', 'branch']))
+<li>
 
             <a href="javascript:;" class="menu">
                 <div class="menu__icon"> <i data-lucide="package"></i> </div>
                 <div class="menu__title"> คลังสินค้า  <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="">
-                <li>
+                @if(\App\Support\AdminMenu::show('receive'))
+<li>
                     <a href="{{ route('receive') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> รับเข้าสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('takeout'))
+<li>
                     <a href="{{ route('takeout') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> ออกสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('stock'))
+<li>
                     <a href="{{ route('stock') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> รายงานสต็อกสินค้า </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('branch'))
+<li>
                     <a href="{{ route('branch') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> สาขา </div>
                     </a>
                 </li>
+@endif
 
             </ul>
         </li>
+@endif
 
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['eWallet', 'withdraw', 'transfer', 'ewallet_import']))
+<li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i> </div>
                 <div class="menu__title">กระเป๋าเงิน <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="side-menu__sub-icon ml-4">
-                <li>
+                @if(\App\Support\AdminMenu::show('eWallet'))
+<li>
                     <a href="{{ route('eWallet') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> รายการ ฝากเงิน </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('withdraw'))
+<li>
                     <a href="{{ route('withdraw') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> รายการ ถอนเงิน </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('transfer'))
+<li>
 
                     <a href="{{ route('transfer') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> รายการโอนเงิน </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('ewallet_import'))
+<li>
                     <a href="{{ route('ewallet_import') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="upload" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> นำเข้า eWallet </div>
                     </a>
                 </li>
+@endif
 
             </ul>
         </li>
+@endif
 
         {{-- END กระเป๋าเงิน --}}
 
 
         {{-- BEGIN ระบบสมาชิก --}}
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['member']))
+<li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="user" class="menu__sub-icon"></i> </div>
                 <div class="menu__title">ระบบสมาชิก <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="side-menu__sub-icon ml-4">
-                <li>
+                @if(\App\Support\AdminMenu::show('member'))
+<li>
                     <a href="{{ route('member') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> สมาชิก </div>
                     </a>
                 </li>
+@endif
                 <li>
                     <a href="" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
-                        <div class="menu__title"> กำหนดสิทธ์ (Role) </div>
+                        <div class="menu__title"> ตำแหน่งและสิทธิ์เมนู </div>
                     </a>
                 </li>
-                <li>
-                    <a href="" class="menu">
-                        <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
-                        <div class="menu__title"> เบิกแต้มสะสม </div>
-                    </a>
-                </li>
-            </ul>
+                </ul>
         </li>
-        <li>
+@endif
+        @if(\App\Support\AdminMenu::showAny(['shipping_location']))
+<li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="sliders" class="menu__sub-icon"></i> </div>
                 <div class="menu__title"> ตั่งค่าระบบ <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="side-menu__sub-icon ml-4">
-                <li>
+                @if(\App\Support\AdminMenu::show('shipping_location'))
+<li>
                     <a href="{{ route('shipping_location') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> พื้นที่ห่างไกล </div>
                     </a>
                 </li>
+@endif
                 {{-- <li>
                     <a href="" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
@@ -247,55 +292,67 @@
                 </li> --}}
             </ul>
         </li>
+@endif
         {{-- END ระบบสมาชิก --}}
 
 
 
         {{-- BEGIN ตั้งค่าเว็บไซต์ --}}
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['ReportOrders', 'ReportWallet', 'ReporJangPV', 'bonus_active_report', 'log_uplavel', 'report_register', 'report_star_recash']))
+<li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon"></i> </div>
                 <div class="menu__title"> รวมรายงาน <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="side-menu__sub-icon ml-4">
-                <li>
+                @if(\App\Support\AdminMenu::show('ReportOrders'))
+<li>
                     <a href="{{ route('ReportOrders') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="shopping-cart" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานยอดขาย </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('ReportWallet'))
+<li>
                     <a href="{{ route('ReportWallet') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานอนุมัติ E-Wallet </div>
                     </a>
                 </li>
+@endif
 
-                <li>
+                @if(\App\Support\AdminMenu::show('ReporJangPV'))
+<li>
                     <a href="{{ route('ReporJangPV') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานการแจง PV </div>
                     </a>
                 </li>
+@endif
 
-                <li>
+                @if(\App\Support\AdminMenu::show('bonus_active_report'))
+<li>
                     <a href="{{ route('bonus_active_report') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> โบนัสบริหาร team สายชั้น </div>
                     </a>
                 </li>
+@endif
 
-                <li>
+                @if(\App\Support\AdminMenu::show('log_uplavel'))
+<li>
                     <a href="{{ route('log_uplavel') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานการปรับตำแหน่ง </div>
                     </a>
                 </li>
+@endif
 
                      {{-- <li>
                     <a href="{{ route('report_xvvip') }}" class="menu">
@@ -329,27 +386,33 @@
                     </a>
                 </li> --}}
 
-                <li>
+                @if(\App\Support\AdminMenu::show('report_register'))
+<li>
                     <a href="{{ route('report_register') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานโบนัสสมัครสมาชิก </div>
                     </a>
                 </li>
+@endif
 
-                <li>
+                @if(\App\Support\AdminMenu::show('report_star_recash'))
+<li>
                     <a href="{{ route('report_star_recash') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานโบนัส STAR ReCash </div>
                     </a>
                 </li>
+@endif
 
 
             </ul>
         </li>
+@endif
 
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['cashback_report']))
+<li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon"></i> </div>
                 <div class="menu__title">
@@ -382,20 +445,24 @@
                     </a>
                 </li>
 
-                <li>
+                @if(\App\Support\AdminMenu::show('cashback_report'))
+<li>
                     <a href="{{ route('cashback_report') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> Cashback Bonus Report </div>
                     </a>
                 </li>
+@endif
 
             </ul>
         </li>
+@endif
         {{-- END ตั้งค่าเว็บไซต์ --}}
 
         {{-- BEGIN ประกาศข่าวสาร --}}
-        <li>
+        @if(\App\Support\AdminMenu::show('news_manage'))
+<li>
             <a href="{{ route('news_manage') }}" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="send" class="menu__sub-icon"></i> </div>
                 <div class="menu__title">
@@ -403,32 +470,39 @@
                 </div>
             </a>
         </li>
+@endif
 
 
         {{-- END ประกาศข่าวสาร --}}
 
         {{-- BEGIN ตั้งค่าเว็บไซต์ --}}
-        <li>
+        @if(\App\Support\AdminMenu::showAny(['mdk_learning', 'mdk_ct']))
+<li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="book-open" class="menu__sub-icon"></i> </div>
                 <div class="menu__title">
                     การเรียนรู้ <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
                 </a>
             <ul class="side-menu__sub-icon ml-4">
-                <li>
+                @if(\App\Support\AdminMenu::show('mdk_learning'))
+<li>
                     <a href="{{ route('mdk_learning') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> Learning </div>
                     </a>
                 </li>
-                <li>
+@endif
+                @if(\App\Support\AdminMenu::show('mdk_ct'))
+<li>
                     <a href="{{ route('mdk_ct') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> Ct </div>
                     </a>
                 </li>
+@endif
             </ul>
         </li>
+@endif
 
 
     </ul>

@@ -11,7 +11,7 @@ Route::get('/admin', function () {
 })->name('/admin');
 
 
-Route::prefix('admin')->middleware('admin')->group(function () {
+Route::prefix('admin')->middleware(['admin', 'admin.menu'])->group(function () {
 
     Route::get('Dashboard', 'Backend\HomeController@home')->name('admin.Dashboard');
 
@@ -134,6 +134,11 @@ Route::prefix('admin')->middleware('admin')->group(function () {
     // END Promotion_help
 
     // BEGIN SalePage Setting
+    Route::get('position', 'Backend\AdminPositionController@index')->name('admin_position');
+    Route::post('position', 'Backend\AdminPositionController@store')->name('admin_position.store');
+    Route::post('position/{id}/delete', 'Backend\AdminPositionController@destroy')->name('admin_position.delete');
+    Route::post('position/{id}', 'Backend\AdminPositionController@update')->name('admin_position.update');
+    Route::post('member/change_position', 'Backend\MemberController@change_position')->name('member_change_position');
     Route::get('salepage_intro', 'Backend\SalePageIntroController@index')->name('salepage_intro');
     Route::post('salepage_intro', 'Backend\SalePageIntroController@save')->name('salepage_intro.save');
     Route::get('salepage_group', 'Backend\SalePageGroupController@index')->name('salepage_group');
