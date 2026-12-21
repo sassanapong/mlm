@@ -340,7 +340,7 @@
         <li class="side-nav__devider my-6"></li>
 
         {{-- BEGIN ระบบสมาชิก --}}
-        @if(\App\Support\AdminMenu::showAny(['member']))
+        @if(\App\Support\AdminMenu::showAny(['member', 'admin_position']))
 <li>
             <a href="javascript:;" class="side-menu ">
                 <div class="side-menu__icon"> <i data-lucide="user" class="menu__sub-icon"></i> </div>
@@ -358,13 +358,16 @@
                     </a>
                 </li>
 @endif
-                <li>
-                    <a href="" class="side-menu">
+                @if(\App\Support\AdminMenu::show('admin_position'))
+<li>
+                    <a href="{{ route('admin_position') }}" class="side-menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
-                        <div class="side-menu__title"> กำหนดสิทธ์ (Role) </div>
+                        <div class="side-menu__title"> ตำแหน่งและสิทธิ์เมนู </div>
                     </a>
                 </li>
-                </ul>
+@endif
+                
+            </ul>
         </li>
 @endif
         @if(\App\Support\AdminMenu::showAny(['shipping_location']))

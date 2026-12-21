@@ -79,7 +79,7 @@
         </li>
 @endif
 
-        @if(\App\Support\AdminMenu::showAny(['admin_position', 'products', 'product_category', 'product_unit', 'product_size', 'materials']))
+        @if(\App\Support\AdminMenu::showAny(['products', 'product_category', 'product_unit', 'product_size', 'materials']))
 <li>
 
             <a href="javascript:;" class="menu">
@@ -87,14 +87,12 @@
                 <div class="menu__title"> จัดการสินค้า  <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="">
-                @if(\App\Support\AdminMenu::show('admin_position'))
-<li>
-                    <a href="{{ route('admin_position') }}" class="menu">
+                <li>
+                    <a href="" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> กลุ่มสินค้า </div>
                     </a>
                 </li>
-@endif
                 @if(\App\Support\AdminMenu::show('products'))
 <li>
                     <a href="{{ route('products') }}" class="menu">
@@ -239,7 +237,7 @@
 
 
         {{-- BEGIN ระบบสมาชิก --}}
-        @if(\App\Support\AdminMenu::showAny(['member']))
+        @if(\App\Support\AdminMenu::showAny(['member', 'admin_position']))
 <li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="user" class="menu__sub-icon"></i> </div>
@@ -254,13 +252,16 @@
                     </a>
                 </li>
 @endif
-                <li>
-                    <a href="" class="menu">
+                @if(\App\Support\AdminMenu::show('admin_position'))
+<li>
+                    <a href="{{ route('admin_position') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
                         <div class="menu__title"> ตำแหน่งและสิทธิ์เมนู </div>
                     </a>
                 </li>
-                </ul>
+@endif
+                
+            </ul>
         </li>
 @endif
         @if(\App\Support\AdminMenu::showAny(['shipping_location']))
