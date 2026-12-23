@@ -144,91 +144,68 @@
     <div id="edit_password" class="modal" data-tw-backdrop="static" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog ">
             <div class="modal-content">
-                <form id="form_change_password" method="post">
+                <form id="form_change_password" method="post" autocomplete="off">
                     @csrf
                     <input type="hidden" id="id" name="id">
                     <!-- BEGIN: Modal Header -->
                     <div class="modal-header">
-                        <h2 class="font-medium text-base mr-auto">เพิ่มสมาชิก</h2>
-                        <a data-tw-dismiss="modal" href="javascript:;"> <i data-lucide="x"
-                                class="w-8 h-8 text-slate-400"></i>
-                        </a>
+                        <h2 class="font-medium text-base mr-auto">แก้ไขผู้ดูแล</h2>
+                        <a data-tw-dismiss="modal" href="javascript:;"> <i data-lucide="x" class="w-8 h-8 text-slate-400"></i></a>
                     </div> <!-- END: Modal Header -->
                     <!-- BEGIN: Modal Body -->
                     <div class="modal-body grid grid-cols-12 gap-4 gap-y-3 bg-slate-100/50">
-
-
-                        <div class="col-span-6">
-                            <div>
-                                <label for="regular-form-1" class="form-label">ชื่อ
-                                    <span class="text-danger name_err _err"></span>
-                                </label>
-                                <input id="name" name="name" type="text" class="form-control" readonly>
-                            </div>
+                        <div class="col-span-12">
+                            <label class="form-label">username (ใช้ล็อกอิน) <span class="text-danger username_err _err"></span></label>
+                            <input id="username" name="username" type="text" class="form-control">
                         </div>
                         <div class="col-span-6">
-                            <div>
-                                <label for="regular-form-1" class="form-label">นามสกุล
-                                    <span class="text-danger last_name_err _err"></span>
-                                </label>
-                                <input id="last_name" name="last_name" type="text" class="form-control" readonly>
-                            </div>
+                            <label class="form-label">ชื่อ <span class="text-danger name_err _err"></span></label>
+                            <input id="name" name="name" type="text" class="form-control">
                         </div>
                         <div class="col-span-6">
-                            <div>
-                                <label for="regular-form-1" class="form-label">รหัสผ่านเดิม
-                                    <small class="text-danger password_err _err"></small>
-                                </label>
-                                <div class="input-group"> <input type="password" id="password_edit" name="password"
-                                        class="form-control" placeholder="">
-                                    <div id="input-group-price" class="input-group-text toggle_edit_password">
-                                        <i id="icon_eye_edit_password" class="fa-solid fa-eye "></i>
-                                        <i id="icon_eye_edit_password_hide" class="fa-solid fa-eye-slash"></i>
-                                    </div>
+                            <label class="form-label">นามสกุล <span class="text-danger last_name_err _err"></span></label>
+                            <input id="last_name" name="last_name" type="text" class="form-control">
+                        </div>
+                        <div class="col-span-12">
+                            <label class="form-label">เบอร์โทรศัพท์ <span class="text-danger phone_err _err"></span></label>
+                            <input id="phone" name="phone" type="text" class="form-control">
+                        </div>
+                        <div class="col-span-12 text-slate-500 text-xs">ตั้งรหัสผ่านใหม่ (เว้นว่างไว้ถ้าไม่เปลี่ยน)</div>
+                        <div class="col-span-12" id="old_pw_row">
+                            <label class="form-label">รหัสผ่านเดิม (เปลี่ยนรหัสของตัวเอง) <small class="text-danger password_err _err"></small></label>
+                            <div class="input-group"> <input type="password" id="password_edit" name="password" class="form-control" autocomplete="new-password">
+                                <div class="input-group-text toggle_edit_password">
+                                    <i id="icon_eye_edit_password" class="fa-solid fa-eye "></i>
+                                    <i id="icon_eye_edit_password_hide" class="fa-solid fa-eye-slash"></i>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-span-6">
-                        </div>
-                        <div class="col-span-6">
-                            <div>
-                                <label for="regular-form-1" class="form-label">รหัสผ่านใหม่ ที่ต้องการเปลี่ยน
-                                    <small class="text-danger password_new_err _err"></small>
-                                </label>
-                                <div class="input-group"> <input type="password" id="password_new" name="password_new"
-                                        class="form-control" placeholder="">
-                                    <div id="input-group-price" class="input-group-text toggle_edit_password_new">
-                                        <i id="icon_eye_edit_password_new" class="fa-solid fa-eye "></i>
-                                        <i id="icon_eye_edit_password_new_hide" class="fa-solid fa-eye-slash"></i>
-                                    </div>
+                        <div class="col-span-12">
+                            <label class="form-label">รหัสผ่านใหม่ <small class="text-danger password_new_err _err"></small></label>
+                            <div class="input-group"> <input type="password" id="password_new" name="password_new" class="form-control" autocomplete="new-password">
+                                <div class="input-group-text toggle_edit_password_new">
+                                    <i id="icon_eye_edit_password_new" class="fa-solid fa-eye "></i>
+                                    <i id="icon_eye_edit_password_new_hide" class="fa-solid fa-eye-slash"></i>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-span-6">
-                        </div>
-                        <div class="col-span-6">
-                            <div>
-                                <label for="regular-form-1" class="form-label">ยืนยันรหัสผ่าน ที่ต้องการเปลี่ยน
-                                    <small class="text-danger password_new_comfirm_err _err"></small>
-                                </label>
-                                <div class="input-group"> <input type="password" name="password_new_comfirm"
-                                        id="password_new_con" class="form-control" placeholder="">
-                                    <div id="input-group-price" class="input-group-text toggle_edit_password_new_con">
-                                        <i id="icon_eye_edit_password_new_con" class="fa-solid fa-eye "></i>
-                                        <i id="icon_eye_edit_password_new_con_hide" class="fa-solid fa-eye-slash"></i>
-                                    </div>
+                        <div class="col-span-12">
+                            <label class="form-label">ยืนยันรหัสผ่านใหม่ <small class="text-danger password_new_comfirm_err _err"></small></label>
+                            <div class="input-group"> <input type="password" id="password_new_con" name="password_new_comfirm" class="form-control" autocomplete="new-password">
+                                <div class="input-group-text toggle_edit_password_new_con">
+                                    <i id="icon_eye_edit_password_new_con" class="fa-solid fa-eye "></i>
+                                    <i id="icon_eye_edit_password_new_con_hide" class="fa-solid fa-eye-slash"></i>
                                 </div>
                             </div>
                         </div>
                     </div> <!-- END: Modal Body -->
                     <!-- BEGIN: Modal Footer -->
                     <div class="modal-footer">
-                        <button type="button" data-tw-dismiss="modal"
-                            class="btn btn-outline-danger w-20 mr-1">ยกเลิก</button>
+                        <button type="button" data-tw-dismiss="modal" class="btn btn-outline-danger w-20 mr-1">ยกเลิก</button>
                         <button type="submit" class="btn btn-outline-success  w-20">ตกลง</button>
                     </div> <!-- END: Modal Footer -->
+                </form>
             </div>
-            </form>
         </div>
     </div> <!-- END: Modal edit_password -->
 @endsection
@@ -476,6 +453,8 @@
 
                 success: function(data) {
                     resetForm();
+                    $('._err').text('');
+                    $('#old_pw_row').toggle(Number(id) === {{ (int) Auth::guard('admin')->id() }});
                     for (const [key, value] of Object.entries(data)) {
                         $('#edit_password').find('#' + key).val(value);
                     }
@@ -609,9 +588,13 @@
                             "_token": '{{ csrf_token() }}',
                         },
                         success: function(data) {
+                            if (data.status === 'fail') {
+                                Swal.fire({ icon: 'error', title: data.message });
+                                return;
+                            }
                             Swal.fire({
                                 icon: 'success',
-                                title: `ระงับการใช้งานสำเร็จ`,
+                                title: `${text_status}สำเร็จ`,
                                 confirmButtonColor: '#84CC18',
                                 confirmButtonText: 'ยืนยัน',
                                 timer: 3000,

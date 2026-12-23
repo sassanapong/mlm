@@ -87,12 +87,6 @@
                 <div class="menu__title"> จัดการสินค้า  <i data-lucide="chevron-down" class="menu__sub-icon"></i> </div>
             </a>
             <ul class="">
-                <li>
-                    <a href="" class="menu">
-                        <div class="side-menu__icon"> <i data-lucide="activity" class="menu__sub-icon "></i> </div>
-                        <div class="menu__title"> กลุ่มสินค้า </div>
-                    </a>
-                </li>
                 @if(\App\Support\AdminMenu::show('products'))
 <li>
                     <a href="{{ route('products') }}" class="menu">
@@ -422,29 +416,35 @@
             </a>
             <ul class="side-menu__sub-icon ml-4">
 
-                <li>
+                @if(\App\Support\AdminMenu::full())
+<li>
                     <a href="{{ route('easy_report') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> Easy Bonus Report </div>
                     </a>
                 </li>
+@endif
 
-                <li>
+                @if(\App\Support\AdminMenu::full())
+<li>
                     <a href="{{ route('easy_report_new') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> Easy Bonus Report (New) </div>
                     </a>
                 </li>
+@endif
 
-                <li>
+                @if(\App\Support\AdminMenu::full())
+<li>
                     <a href="{{ route('allsale_report') }}" class="menu">
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> All Sale Bonus Report </div>
                     </a>
                 </li>
+@endif
 
                 @if(\App\Support\AdminMenu::show('cashback_report'))
 <li>

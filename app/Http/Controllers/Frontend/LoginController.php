@@ -80,6 +80,11 @@ class LoginController extends Controller
       ->where('password', '=', md5($req->password))
       ->first();
 
+    // บัญชีผู้ดูแลที่ถูกระงับ (status = 2) เข้าระบบไม่ได้
+    if ($get_member && (int) $get_member->status === 2) {
+      return redirect('admin')->withError('บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ');
+    }
+
     if ($get_member) {
 
       session()->forget('access_from_admin');

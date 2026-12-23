@@ -123,65 +123,66 @@ class MemberController extends Controller
 
     public function data_edit_password(Request $request)
     {
-
-        $id = $request->id;
-
-        $query = Member::where('id', $id)->first();
-
-        return response()->json($query);
+        // ไม่ส่งรหัสผ่าน (hash) ออกไปหน้าเว็บ
+        return response()->json(Member::select('id', 'username', 'name', 'last_name', 'phone')->where('id', $request->id)->first());
     }
 
+    // แก้ไขผู้ดูแล: username / ชื่อ / เบอร์ และตั้งรหัสผ่านใหม่ (ของคนอื่นไม่ต้องใช้รหัสเดิม ของตัวเองต้องใช้)
     public function change_password_member(Request $request)
     {
+        $member = Member::find($request->id);
+        if (!$member) {
+            return response()->json(['error' => ['username' => 'ไม่พบข้อมูล']]);
+        }
         $validator = Validator::make(
             $request->all(),
             [
-                'password' => 'required|min:6',
-                'password_new' => 'required|min:6',
-                'password_new_comfirm' => 'required|min:6',
+                'username' => ['required', 'max:200', \Illuminate\Validation\Rule::unique('member', 'username')->ignore($member->id)],
+                'name' => 'required',
+                'last_name' => 'required',
+                'phone' => 'required',
+                'password_new' => 'nullable|min:6',
+                'password_new_comfirm' => 'same:password_new',
             ],
             [
-                'password.required' => 'กรุณากรอกรหัสผ่านเดิม',
-                'password.min' => 'อย่างน้อย 6 ตัวอักษร',
-                'password_new.required' => 'กรุณากรอกรหัสผ่านใหม่',
+                'username.required' => 'กรุณากรอกข้อมูล',
+                'username.unique' => 'username นี้ถูกใช้งานแล้ว',
+                'name.required' => 'กรุณากรอกข้อมูล',
+                'last_name.required' => 'กรุณากรอกข้อมูล',
+                'phone.required' => 'กรุณากรอกข้อมูล',
                 'password_new.min' => 'อย่างน้อย 6 ตัวอักษร',
-                'password_new_comfirm.required' => 'กรุณากรอกยืนยันรหัสผ่านใหม่ ',
-                'password_new_comfirm.min' => 'อย่างน้อย 6 ตัวอักษร',
+                'password_new_comfirm.same' => 'รหัสผ่านใหม่ไม่ตรงกัน',
             ]
         );
-
-        if (!$validator->fails()) {
-
-
-            $password = md5($request->password);
-            $password_new = md5($request->password_new);
-            $password_new_comfirm = md5($request->password_new_comfirm);
-
-            $id = $request->id;
-
-            $Member = Member::where('id', $id)->first();
-
-            // Check รหัสผ่านเดิมที่กรอกมาตรงกันของเดิมหรือไม่
-            if (($password == $Member->password)) {
-
-                // Check รหัสผ่านใหม่ ต้องตรงกันทั้ง 2 อัน
-                if ($password_new == $password_new_comfirm) {
-                    $Member->password = md5($request->password_new);
-                    $Member->save();
-                    return redirect('logout');
-                }
-                return response()->json(['error' => ['password_new_comfirm' => 'รหัสผ่านใหม่ไม่ตรงกัน']]);
-            } else {
-                return response()->json(['error' => ['password' => 'รหัสผ่านเดิมไม่ถูกต้อง']]);
-            }
+        if ($validator->fails()) {
+            return response()->json(['error' => $validator->errors()]);
         }
-        return response()->json(['error' => $validator->errors()]);
+
+        $new = (string) $request->password_new;
+        $isSelf = (int) $member->id === (int) \Illuminate\Support\Facades\Auth::guard('admin')->id();
+        if ($new !== '' && $isSelf && md5((string) $request->password) !== $member->password) {
+            return response()->json(['error' => ['password' => 'รหัสผ่านเดิมไม่ถูกต้อง']]);
+        }
+
+        $member->fill($request->only('username', 'name', 'last_name', 'phone'));
+        if ($new !== '') {
+            $member->password = md5($new);
+        }
+        $member->save();
+
+        return response()->json(['status' => 'success']);
     }
+
     public function delete_member(Request $request)
     {
         $id = $request->id;
         $status = $request->status;
+        if ((int) $id === (int) \Illuminate\Support\Facades\Auth::guard('admin')->id() && (int) $status === 2) {
+            return response()->json(['status' => 'fail', 'message' => 'ระงับบัญชีของตัวเองไม่ได้']);
+        }
         $Member = Member::where('id', $id)->first();
         $Member->update(['status' => $status]);
+
+        return response()->json(['status' => 'success']);
     }
 }

@@ -7,6 +7,9 @@
                 <div class="text-center">
                     <img src="{{ asset('frontend/images/logo_new.png') }}" class="mw-100 mb-4" width="150px">
                 </div>
+                @if(session('error'))
+                    <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+                @endif
                 <form action="{{route('admin_login')}}" method="POST">
                     @csrf
                     <div class="mb-3">

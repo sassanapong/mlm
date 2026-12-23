@@ -10,9 +10,8 @@ use Illuminate\Support\Facades\Route;
  * สิทธิ์เมนูหลังบ้านตามตำแหน่ง (member.position_id -> admin_positions -> admin_position_menus)
  *  - ผู้ดูแลที่ยังไม่มีตำแหน่ง (position_id ว่าง) หรือยังไม่มีตาราง = เห็นและเข้าได้ทุกเมนู (ไม่ล็อกใครออก)
  *  - แถบเมนู: ซ่อนเมนูที่ตำแหน่งไม่มีสิทธิ์ (show/showAny)
- *  - เข้า URL ตรง: middleware admin.menu บล็อกหน้าของเมนูที่ไม่มีสิทธิ์ (allowsPath) — ตรวจตาม URL ของหน้าเมนูและ URL ย่อยใต้หน้านั้น
- *    (ปลายทาง ajax ที่อยู่นอก URL ของหน้าเมนู ไม่ได้ถูกกั้นแยก)
- *  - เมนูที่ไม่อยู่ใน config/admin_menu.php + หน้า Dashboard = ทุกคนเข้าได้
+ *  - ทุก route หลังบ้านผ่าน middleware admin.menu -> allowsRoute: เจ้าของ = config('admin_menu.routes')
+ *    ถ้าไม่ระบุ = เมนูที่ URL หน้านั้นครอบอยู่ ; ไม่มีเจ้าของ = เฉพาะตำแหน่งที่มีสิทธิ์ครบ
  */
 class AdminMenu
 {
@@ -101,23 +100,39 @@ class AdminMenu
         return self::$uris;
     }
 
-    // เข้า URL นี้ได้ไหม ($path ไม่มี / นำหน้า เช่น admin/member/get_data_member)
-    public static function allowsPath(string $path): bool
+    // ตำแหน่งนี้มีสิทธิ์ครบทุกเมนู (หรือยังไม่กำหนดตำแหน่ง)
+    public static function full(): bool
     {
-        if (self::allowedKeys() === null) {
-            return true;
+        $a = self::allowedKeys();
+
+        return $a === null || !array_diff(self::keys(), $a);
+    }
+
+    // เมนูเจ้าของของ route (uri ตามที่ประกาศ เช่น admin/product/delete/{id}) ว่าง = ไม่มีเจ้าของ
+    public static function owners(string $uri): array
+    {
+        $uri = trim($uri, '/');
+        $map = config('admin_menu.routes', []);
+        if (isset($map[$uri])) {
+            return $map[$uri];
         }
-        $path = trim($path, '/');
         $owners = [];
         foreach (self::uris() as $k => $u) {
-            if ($u !== '' && ($path === $u || strpos($path, $u . '/') === 0)) {
+            if ($u !== '' && ($uri === $u || strpos($uri, $u . '/') === 0)) {
                 $owners[] = $k;
             }
         }
-        if (!$owners) {
+
+        return $owners;
+    }
+
+    // เรียก route นี้ได้ไหม (ปิดไว้ก่อน: ไม่มีเจ้าของ = เฉพาะสิทธิ์ครบ)
+    public static function allowsRoute(string $uri): bool
+    {
+        if (self::full() || in_array(trim($uri, '/'), config('admin_menu.public', []), true)) {
             return true;
         }
-        foreach ($owners as $k) {
+        foreach (self::owners($uri) as $k) {
             if (self::can($k)) {
                 return true;
             }

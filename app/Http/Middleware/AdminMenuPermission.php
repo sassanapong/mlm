@@ -5,12 +5,12 @@ namespace App\Http\Middleware;
 use App\Support\AdminMenu;
 use Closure;
 
-// บล็อกการเข้าหน้าเมนูที่ตำแหน่งของผู้ดูแลไม่มีสิทธิ์ (ต่อจาก middleware admin)
+// บล็อกหน้าและปลายทางของเมนูที่ตำแหน่งของผู้ดูแลไม่มีสิทธิ์ (ต่อจาก middleware admin)
 class AdminMenuPermission
 {
     public function handle($request, Closure $next)
     {
-        if (AdminMenu::allowsPath($request->path())) {
+        if (AdminMenu::allowsRoute($request->route()->uri())) {
             return $next($request);
         }
         $msg = 'ตำแหน่งของคุณไม่มีสิทธิ์ใช้เมนูนี้';
