@@ -53,6 +53,25 @@
   .afs-empty { padding:1.4rem 0; text-align:center; color:#9a8db3; font-size:.86rem; }
   .afs-scroll { overflow-x:auto; }
   @media (max-width:991.98px){ .afs-cards{grid-template-columns:1fr 1fr;} .afs-cards .afs-card:last-child{grid-column:1/-1;} .afs-grid{grid-template-columns:1fr;} }
+  /* แท่นรับรางวัล 3 อันดับแรก: อันดับ 1 ตรงกลาง สูงสุด · 2 ซ้าย · 3 ขวา */
+  .afs-pod { list-style:none; margin:2.3rem 0 .9rem; padding:0; display:grid; grid-template-columns:1fr 1.12fr 1fr; gap:.35rem; align-items:end; }
+  .afs-pod li { display:flex; flex-direction:column; align-items:center; text-align:center; min-width:0; grid-row:1; }
+  .afs-pod li.p1 { grid-column:2; } .afs-pod li.p2 { grid-column:1; } .afs-pod li.p3 { grid-column:3; }
+  .afs-pod .av { position:relative; margin-bottom:.45rem; }
+  .afs-pod .av img { width:54px; height:54px; border-radius:50%; object-fit:cover; background:#efe9f8; border:3px solid var(--medal); display:block; }
+  .afs-pod li.p1 .av img { width:72px; height:72px; }
+  .afs-pod li.p1 .av i { position:absolute; left:50%; top:-20px; transform:translateX(-50%); font-size:24px; color:#d99b22; }
+  .afs-pod .who { color:#2a1747; font-weight:800; font-size:.84rem; line-height:1.25; max-width:100%; }
+  .afs-pod .nm { color:#7a6a94; font-size:.72rem; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .afs-pod .step { width:100%; margin-top:.45rem; border-radius:12px 12px 0 0; background:linear-gradient(180deg,var(--top),var(--bottom)); padding:.5rem .2rem .45rem; display:flex; flex-direction:column; align-items:center; border-bottom:4px solid var(--medal); }
+  .afs-pod .step strong { font-size:1.9rem; line-height:1; color:#2a1747; font-weight:800; }
+  .afs-pod .step b { color:#2a1747; font-size:.92rem; white-space:nowrap; }
+  .afs-pod .step small { color:#4f3f6b; font-size:.7rem; }
+  .afs-pod li.p1 { --medal:#dca738; --top:#ffe7a6; --bottom:#f3c35a; } .afs-pod li.p1 .step { min-height:128px; justify-content:center; } .afs-pod li.p1 .step strong { font-size:2.6rem; }
+  .afs-pod li.p2 { --medal:#aab3c5; --top:#eef1f7; --bottom:#cfd6e4; } .afs-pod li.p2 .step { min-height:104px; justify-content:center; }
+  .afs-pod li.p3 { --medal:#c98a5a; --top:#fbe3d1; --bottom:#e9b790; } .afs-pod li.p3 .step { min-height:86px; justify-content:center; }
+  .afs-pod li.me .who { background:#fff1cc; border-radius:8px; padding:0 .35rem; }
+  .afs-pod li.empty .av img { opacity:.45; } .afs-pod li.empty .who { color:#9a8db3; font-weight:600; }
 </style>
 <div class="afs" id="afsStats">
   <div class="afs-head">
@@ -98,13 +117,27 @@
       @if($rank->isEmpty())
         <div class="afs-empty">ยังไม่มีอันดับในช่วงนี้</div>
       @else
+      @php $avatar = asset('frontend/images/man.png'); @endphp
+      <ol class="afs-pod">
+        @for($i = 0; $i < 3; $i++)
+          @php $r = $rank->get($i); $nm = $r ? ($rankNames[$r->ref_user_name] ?? null) : null; @endphp
+          <li class="p{{ $i + 1 }} {{ !$r ? 'empty' : ($r->ref_user_name === $ref ? 'me' : '') }}">
+            <span class="av">@if($i === 0)<i class="bx bxs-crown" aria-hidden="true"></i>@endif
+              <img src="{{ $nm && $nm->profile_img ? asset('profile_customer/' . $nm->profile_img) : $avatar }}" alt="" onerror="this.onerror=null;this.src='{{ $avatar }}'"></span>
+            <span class="who">{{ $r ? $r->ref_user_name : 'ยังว่าง' }}@if($r && $r->ref_user_name === $ref) <span class="afs-you">คุณ</span>@endif</span>
+            <span class="nm">{{ $nm ? $mask($nm->name . ' ' . $nm->last_name) : ' ' }}</span>
+            <span class="step"><strong>{{ $i + 1 }}</strong><b>{{ $r ? '฿' . number_format($r->total) : '-' }}</b><small>{{ $r ? number_format($r->orders) . ' ออเดอร์' : ' ' }}</small></span>
+          </li>
+        @endfor
+      </ol>
+      @if($rank->count() > 3)
       <div class="afs-scroll"><table class="afs-tbl">
         <thead><tr><th>#</th><th>สมาชิก</th><th class="r">ออเดอร์</th><th class="r">ยอดขาย</th></tr></thead>
         <tbody>
-        @foreach($rank as $i => $r)
+        @foreach($rank->slice(3) as $i => $r)
           @php $nm = $rankNames[$r->ref_user_name] ?? null; @endphp
           <tr class="{{ $r->ref_user_name === $ref ? 'me' : '' }}">
-            <td><span class="afs-rk {{ $i < 3 ? 't'.($i+1) : '' }}">{{ $i + 1 }}</span></td>
+            <td><span class="afs-rk">{{ $i + 1 }}</span></td>
             <td><div class="afs-mem">
               <img src="{{ $nm && $nm->profile_img ? asset('profile_customer/' . $nm->profile_img) : asset('frontend/images/man.png') }}" alt="" onerror="this.onerror=null;this.src='{{ asset('frontend/images/man.png') }}'">
               <div><b>{{ $r->ref_user_name }}</b>@if($r->ref_user_name === $ref) <span class="afs-you">คุณ</span>@endif @if($nm && $nm->qualification_id)<span class="afs-pos">{{ $nm->qualification_id }}</span>@endif
@@ -112,6 +145,7 @@
             <td class="r">{{ number_format($r->orders) }}</td><td class="r">฿{{ number_format($r->total) }}</td></tr>
         @endforeach
         </tbody></table></div>
+      @endif
       @endif
     </div>
   </div>

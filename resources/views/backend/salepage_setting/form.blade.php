@@ -372,6 +372,7 @@ function addOffer(o){
      <div class="c6 l3"><label class="form-label text-xs">จำนวน (ชิ้น)</label><input type="number" min="1" max="99" class="form-control o-qty" value="${o.qty}"></div>
      <div class="c6 l3"><label class="form-label text-xs">ราคาปลีกรวม (ดึงจากสินค้า)</label><div class="form-control bg-slate-50 o-retail"></div></div>
      <div class="c6 l3"><label class="form-label text-xs">ราคาเซต (฿)</label><input type="number" min="0" class="form-control o-price" value="${o.price}"></div>
+     <div class="c6 l3"><label class="form-label text-xs">PV ของเซต (ใช้คิดโบนัส)</label><input type="number" min="0" step="1" class="form-control o-pv" value="${o.pv ?? ''}"><div class="text-xs mt-1 o-pvnote"></div></div>
      <div class="c6 l3"><label class="form-label text-xs">ส่วนลดเทียบปลีก</label><div class="form-control bg-slate-50 o-disc"></div></div>
      <div class="c12 l6">
        <label class="form-label text-xs">ค่าจัดส่งของเซตนี้ (ตั้งตามโปร ไม่ใช้สูตรเดิม)</label>
@@ -400,9 +401,9 @@ $('#offers').on('input change', 'input:not(.o-file),select', recalc)
 
 function offersData(){
   return [...document.querySelectorAll('#offers .ocard')].map(c=>{
-    const p = PRODUCTS.find(x=>x.id==c.querySelector('.o-pid').value) || {retail:0};
+    const p = PRODUCTS.find(x=>x.id==c.querySelector('.o-pid').value) || {retail:0, pv:0};
     const qty = +c.querySelector('.o-qty').value||0, price = +c.querySelector('.o-price').value||0;
-    return {c, id: c.dataset.id ? +c.dataset.id : null, image: c.dataset.image || null, pid:+c.querySelector('.o-pid').value, qty, price, retail:p.retail*qty,
+    return {c, id: c.dataset.id ? +c.dataset.id : null, image: c.dataset.image || null, pid:+c.querySelector('.o-pid').value, qty, price, retail:p.retail*qty, pv: c.querySelector('.o-pv').value.trim(), pvProducts:(p.pv||0)*qty,
             name:c.querySelector('.o-name').value.trim(), badge:c.querySelector('.o-badge').value.trim(),
             on:c.querySelector('.o-on').checked, ship:c.dataset.ship, flat:+c.querySelector('.o-flat').value||0};
   });
@@ -413,6 +414,11 @@ function recalc(){
     const disc = o.retail - o.price, pct = o.retail ? Math.round(disc/o.retail*100) : 0;
     o.c.classList.toggle('off', !o.on);
     o.c.querySelector('.o-retail').textContent = '฿'+baht(o.retail);
+    o.c.querySelector('.o-pv').placeholder = 'ตามสินค้า ' + o.pvProducts;
+    const note = o.c.querySelector('.o-pvnote');
+    if (o.pv === '') { note.className = 'text-xs mt-1 o-pvnote text-slate-500'; note.textContent = 'เว้นว่าง = ' + o.pvProducts + ' PV ตามสินค้า'; }
+    else { const over = +o.pv > o.pvProducts; note.className = 'text-xs mt-1 o-pvnote ' + (over ? 'text-danger font-medium' : 'text-slate-500');
+      note.textContent = (+o.pv === 0 ? 'ไม่มี PV — ไม่จ่ายโบนัส' : (over ? 'สูงกว่า PV ตามสินค้า (' + o.pvProducts + ') โบนัสจ่ายเพิ่ม' : 'PV ตามสินค้า ' + o.pvProducts)); }
     o.c.querySelector('.o-disc').innerHTML = disc>0 ? `<span class="text-success font-medium">−฿${baht(disc)} (${pct}%)</span>` : disc===0 ? '<span class="text-slate-400">ไม่มีส่วนลด</span>' : '<span class="text-danger font-medium">แพงกว่าปลีก!</span>';
     o.c.querySelector('.o-pill').innerHTML = disc<0 ? '<span class="pill bad">ราคาสูงกว่าปลีก</span>' : disc>0 ? `<span class="pill ok">ลด ${pct}%</span>` : '<span class="pill zero">ราคาปลีก</span>';
     o.c.querySelectorAll('.o-seg button').forEach(b=>b.classList.toggle('on', b.dataset.v===o.ship));
@@ -466,7 +472,7 @@ async function saveForm(kind){
     cta: document.getElementById('f-cta').value.trim(), og_title: document.getElementById('f-ogtitle').value.trim(), og_image: OG,
     start_at: document.getElementById('f-start').value || null, end_at: document.getElementById('f-end').value || null,
     blocks: blocksData(),
-    offers: offersData().map(o => ({id:o.id, image:o.image, name:o.name, badge:o.badge, pid:o.pid, qty:o.qty, price:o.price, ship:o.ship, flat:o.flat, on:o.on})),
+    offers: offersData().map(o => ({id:o.id, image:o.image, name:o.name, badge:o.badge, pid:o.pid, qty:o.qty, price:o.price, pv:o.pv, ship:o.ship, flat:o.flat, on:o.on})),
   };
   saving = true; document.getElementById('btnDraft').disabled = document.getElementById('btnPub').disabled = true;
   try {

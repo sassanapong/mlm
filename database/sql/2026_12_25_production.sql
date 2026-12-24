@@ -1,0 +1,5 @@
+/* Changes of 25 Dec 2026 only: PV per SalePage offer set + PV summary report menu. Safe to re-run. Run before uploading code. Back up first. */
+SET @s = IF((SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'salepage_offers' AND COLUMN_NAME = 'pv') = 0, "ALTER TABLE `salepage_offers` ADD COLUMN `pv` INT UNSIGNED NULL DEFAULT NULL AFTER `price`", "SELECT 1"); PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+INSERT INTO `migrations` (`migration`, `batch`) SELECT * FROM (SELECT '2026_12_25_000001_add_pv_to_salepage_offers' AS `migration`, (SELECT IFNULL(MAX(m.`batch`), 0) + 1 FROM `migrations` m) AS `batch`) t WHERE NOT EXISTS (SELECT 1 FROM `migrations` x WHERE x.`migration` = '2026_12_25_000001_add_pv_to_salepage_offers');
+INSERT INTO `admin_position_menus` (`position_id`, `menu_key`)
+SELECT t.`position_id`, 'report_pv_summary' FROM (SELECT `position_id` FROM `admin_position_menus` GROUP BY `position_id` HAVING COUNT(*) >= 46 AND SUM(`menu_key` = 'report_pv_summary') = 0) t;

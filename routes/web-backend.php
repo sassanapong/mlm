@@ -268,6 +268,8 @@ Route::prefix('admin')->middleware(['admin', 'admin.menu'])->group(function () {
 
     Route::get('ReporJangPV', 'Backend\ReportJangPVController@index')->name('ReporJangPV');
     Route::get('jangpv_report_datable', 'Backend\ReportJangPVController@jangpv_report_datable')->name('jangpv_report_datable');
+    Route::get('report_pv_summary', 'Backend\ReportPvSummaryController@index')->name('report_pv_summary');
+    Route::get('report_pv_summary_excel', 'Backend\ReportPvSummaryController@excel')->name('report_pv_summary_excel');
 
     Route::get('CustomerAll', 'Backend\CustomerAllController@index')->name('CustomerAll');
     Route::get('customer_all_datable', 'Backend\CustomerAllController@customer_all_datable')->name('customer_all_datable');

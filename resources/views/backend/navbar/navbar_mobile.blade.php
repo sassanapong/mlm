@@ -293,7 +293,7 @@
 
 
         {{-- BEGIN ตั้งค่าเว็บไซต์ --}}
-        @if(\App\Support\AdminMenu::showAny(['ReportOrders', 'ReportWallet', 'ReporJangPV', 'bonus_active_report', 'log_uplavel', 'report_register', 'report_star_recash']))
+        @if(\App\Support\AdminMenu::showAny(['ReportOrders', 'ReportWallet', 'ReporJangPV', 'report_pv_summary', 'bonus_active_report', 'log_uplavel', 'report_register', 'report_star_recash']))
 <li>
             <a href="javascript:;" class="menu">
                 <div class="side-menu__icon"> <i data-lucide="file-text" class="menu__sub-icon"></i> </div>
@@ -315,6 +315,16 @@
                         <div class="side-menu__icon"> <i data-lucide="credit-card" class="menu__sub-icon "></i>
                         </div>
                         <div class="menu__title"> รายงานอนุมัติ E-Wallet </div>
+                    </a>
+                </li>
+@endif
+
+                @if(\App\Support\AdminMenu::show('report_pv_summary'))
+<li>
+                    <a href="{{ route('report_pv_summary') }}" class="menu ">
+                        <div class="side-menu__icon"> <i data-lucide="bar-chart-2" class="menu__sub-icon "></i>
+                        </div>
+                        <div class="menu__title"> รายงานสรุป PV </div>
                     </a>
                 </li>
 @endif

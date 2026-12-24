@@ -90,7 +90,8 @@
                 $('a').each(function() {
                     let url = window.location.href;
                     let a = $(this).attr('href');
-                    if (a === url) {
+                    // เทียบแบบไม่รวมตัวกรอง (?...) เมนูจึงยังถูกเลือกหลังกดค้นหาหรือเปลี่ยนหน้า
+                    if (a === url || a === window.location.origin + window.location.pathname) {
                         $(this).addClass('side-menu--active');
                         $(this).parent().parent().addClass('side-menu__sub-open');
                     }

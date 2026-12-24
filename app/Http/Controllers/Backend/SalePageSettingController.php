@@ -84,7 +84,7 @@ class SalePageSettingController extends Controller
             'offers' => $page->offers->map(function ($o) {
                 $it = $o->items->first();
                 return ['id' => $o->id, 'name' => $o->name, 'badge' => (string) $o->badge, 'image' => $o->image, 'pid' => $it ? $it->product_id : null,
-                    'qty' => $it ? $it->qty : 1, 'price' => (float) $o->price, 'ship' => $o->ship_mode, 'flat' => (float) $o->ship_fee,
+                    'qty' => $it ? $it->qty : 1, 'price' => (float) $o->price, 'pv' => $o->pv, 'ship' => $o->ship_mode, 'flat' => (float) $o->ship_fee,
                     'on' => (bool) $o->is_active];
             })->values(),
         ];
@@ -296,6 +296,12 @@ class SalePageSettingController extends Controller
             if (!is_numeric($price) || $price < 0 || $price > 1000000) {
                 $errors[] = "$label: ราคาเซตไม่ถูกต้อง";
             }
+            $pv = $o['pv'] ?? null;
+            $pv = ($pv === null || trim((string) $pv) === '') ? null : $pv;
+            if ($pv !== null && (!ctype_digit((string) $pv) || (int) $pv > 1000000)) {
+                $errors[] = "$label: PV ต้องเป็นจำนวนเต็ม 0 ขึ้นไป (เว้นว่าง = ใช้ PV ตามสินค้า)";
+                $pv = null;
+            }
             if (!in_array($ship, SalePageOffer::SHIP_MODES, true)) {
                 $ship = 'flat';
             }
@@ -304,7 +310,7 @@ class SalePageSettingController extends Controller
             }
             $offers[] = [
                 'id' => isset($o['id']) ? (int) $o['id'] : null, 'image' => SalePageService::cleanImage($o['image'] ?? ''), 'name' => $oname, 'badge' => mb_substr(trim((string) ($o['badge'] ?? '')), 0, 30),
-                'pid' => $pid, 'qty' => $qty, 'price' => (float) $price, 'ship' => $ship, 'flat' => $ship === 'free' ? 0 : $flat,
+                'pid' => $pid, 'qty' => $qty, 'price' => (float) $price, 'pv' => $pv === null ? null : (int) $pv, 'ship' => $ship, 'flat' => $ship === 'free' ? 0 : $flat,
                 'on' => !empty($o['on']),
             ];
         }
@@ -373,6 +379,7 @@ class SalePageSettingController extends Controller
                 $row->badge = $o['badge'] ?: null;
                 $row->image = $o['image'];
                 $row->price = $o['price'];
+                $row->pv = $o['pv'];
                 $row->ship_mode = $o['ship'];
                 $row->ship_fee = $o['flat'];
                 $row->sort = $i + 1;

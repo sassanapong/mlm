@@ -42,7 +42,7 @@ class SalePageOrderService
         $allowed = collect(SalePageService::products())->keyBy('id');
         $lines = [];
         $retailSum = 0;
-        $pvTotal = 0; // PV ตามสินค้า (บันทึกไว้อ้างอิง ยังไม่นำไปคำนวณ)
+        $pvTotal = 0; // PV ตามสินค้า (ถ้าเซตตั้ง PV ไว้ ใช้ค่าของเซตแทน) — pv_total นี้คือฐานโบนัส
         foreach ($qtyByProduct as $pid => $qty) {
             $p = $allowed->get($pid);
             if (!$p || $qty < 1) {
@@ -52,6 +52,24 @@ class SalePageOrderService
             $pvTotal = ($pvTotal ?? 0) + (int) $p['pv'] * $qty;
             $retailSum += $p['retail'] * $qty;
         }
+
+        // PV ของเซต: ตั้งไว้ = ใช้ค่านั้นคิดโบนัส / ว่าง = PV ตามสินค้า
+        $pvProducts = $pvTotal;
+        if ($offer->pv !== null) {
+            $pvTotal = (int) $offer->pv;
+        }
+        // PV ต่อรายการ ให้ยอดรวมเท่ากับ PV ของออเดอร์ (แบ่งตามสัดส่วน PV สินค้า เศษไปรายการสุดท้าย)
+        $pvLeft = $pvTotal;
+        $last = count($lines) - 1;
+        foreach ($lines as $i => &$l) {
+            $share = $i === $last ? $pvLeft : (int) floor($pvTotal * ($pvProducts > 0 ? ($l['pv'] * $l['qty']) / $pvProducts : 1 / count($lines)));
+            $l['line_pv'] = $share;
+            $pvLeft -= $share;
+            if ($offer->pv !== null) {
+                $l['pv'] = (int) round($share / $l['qty']);
+            }
+        }
+        unset($l);
 
         $price = round((float) $offer->price, 2);
         $ship = $offer->ship_mode === 'free' ? 0.0 : round((float) $offer->ship_fee, 2);
@@ -87,6 +105,8 @@ class SalePageOrderService
             'offer' => ['id' => $offer->id, 'name' => $offer->name, 'price' => $price, 'ship_mode' => $offer->ship_mode, 'ship_fee' => $ship],
             'lines' => array_map(function ($l) { return ['product_id' => $l['id'], 'name' => $l['name'], 'qty' => $l['qty'], 'retail' => $l['retail'], 'pv' => $l['pv']]; }, $lines),
             'pv_total' => $pvTotal,
+            'pv_products' => $pvProducts,
+            'pv_custom' => $offer->pv !== null,
             'retail_sum' => $retailSum,
             'link_ref' => $linkRef,
             'ref_by_phone' => $owner && $owner !== $linkRef,
@@ -150,7 +170,7 @@ class SalePageOrderService
                     'selling_price' => round($l['line_total'] / $l['qty'], 2),
                     'total_price' => $l['line_total'],
                     'pv' => $l['pv'],
-                    'total_pv' => $l['pv'] * $l['qty'],
+                    'total_pv' => $l['line_pv'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
