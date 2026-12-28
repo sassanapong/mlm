@@ -21,6 +21,8 @@
     .pvs-table td, .pvs-table th { white-space:nowrap; }
     .pvs-table .num { text-align:right; font-variant-numeric:tabular-nums; }
     .pvs-table th a.on { text-decoration:underline; }
+    .pvs-table .grp { text-align:center; }
+    .pvs-table .sep { border-left:2px solid #cbd5e1; }
 </style>
 @endsection
 
@@ -28,6 +30,8 @@
 @php
     $fmt = function ($v) { return number_format($v, fmod($v, 1) == 0 ? 0 : 2); };
     $sources = \App\Support\PvSummary::SOURCES;
+    $groups = \App\Support\PvSummary::GROUPS;
+    $columns = \App\Support\PvSummary::columns();
     $months = $period['month'];
 @endphp
 
@@ -68,7 +72,7 @@
 <p class="text-slate-500 text-xs mt-2">
     ไม่นับในยอดรวม:
     @foreach (\App\Support\PvSummary::EXCLUDED as $type => $label) {{ $label }} {{ $fmt((float) ($data['excluded'][$type] ?? 0)) }} PV{{ $loop->last ? '' : ' และ' }} @endforeach
-    · นับเฉพาะรายการที่สำเร็จ · รายสมาชิกคือผู้ทำรายการ (SalePage คือเจ้าของลิงก์)
+    · นับเฉพาะรายการที่สำเร็จ · ช่อง "ใช้" นับที่ผู้ทำรายการ (SalePage คือเจ้าของลิงก์) · แจ้งให้คนอื่นทั้งหมด {{ $fmt($data['totals']['recv']) }} PV
 </p>
 
 <div class="intro-y box p-5 mt-4">
@@ -76,9 +80,16 @@
         <table class="table table-striped pvs-table">
             <thead>
                 <tr>
-                    <th>#</th><th>รหัสสมาชิก</th><th>ชื่อ-สกุล</th>
-                    @foreach ($sources + ['total' => 'รวม'] as $k => $label)
-                        <th class="num"><a class="{{ $sort === $k ? 'on' : '' }}" href="{{ route('report_pv_summary', array_merge(request()->except('page'), ['sort' => $k])) }}">{{ $label }}</a></th>
+                    <th rowspan="2">#</th><th rowspan="2">รหัสสมาชิก</th><th rowspan="2">ชื่อ-สกุล</th>
+                    @foreach ($groups as $group => $cols)
+                        <th class="grp sep" colspan="{{ count($cols) }}">{{ $group }}</th>
+                    @endforeach
+                </tr>
+                <tr>
+                    @foreach ($groups as $cols)
+                        @foreach ($cols as $k => $label)
+                            <th class="num {{ $loop->first ? 'sep' : '' }}"><a class="{{ $sort === $k ? 'on' : '' }}" href="{{ route('report_pv_summary', array_merge(request()->except('page'), ['sort' => $k])) }}">{{ $label }}</a></th>
+                        @endforeach
                     @endforeach
                 </tr>
             </thead>
@@ -86,13 +97,14 @@
                 @forelse ($rows as $i => $r)
                     <tr>
                         <td>{{ $rows->firstItem() + $i }}</td><td>{{ $r['username'] }}</td><td>{{ $r['name'] }}</td>
-                        @foreach (array_keys($sources) as $k)
-                            <td class="num {{ $r[$k] == 0 ? 'text-slate-400' : '' }}">{{ $fmt($r[$k]) }}</td>
+                        @foreach ($groups as $cols)
+                            @foreach ($cols as $k => $label)
+                                <td class="num {{ $loop->first ? 'sep' : '' }} {{ $k === 'total' || $k === 'recv' ? 'font-medium' : '' }} {{ $r[$k] == 0 ? 'text-slate-400' : '' }}">{{ $fmt($r[$k]) }}</td>
+                            @endforeach
                         @endforeach
-                        <td class="num font-medium">{{ $fmt($r['total']) }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ count($sources) + 4 }}" class="text-center text-slate-500">ไม่มีรายการ PV ในช่วงเวลานี้ ลองเลือกเดือนหรือช่วงวันที่อื่น</td></tr>
+                    <tr><td colspan="{{ count($columns) + 3 }}" class="text-center text-slate-500">ไม่มีรายการ PV ในช่วงเวลานี้ ลองเลือกเดือนหรือช่วงวันที่อื่น</td></tr>
                 @endforelse
             </tbody>
         </table>

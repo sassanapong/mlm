@@ -18,6 +18,22 @@ class PvSummary
         'sp' => 'SalePage',
     ];
 
+    // ที่มาที่แจ้งให้สมาชิกคนอื่นได้ (ผู้ทำรายการ customer_username → ผู้รับ to_customer_username)
+    public const TRANSFERABLE = ['t4', 't3', 't1', 't2'];
+
+    // คอลัมน์รายคน แบ่งกลุ่ม: g_ = เราแจ้งให้คนอื่น, r_ = คนอื่นแจ้งให้เรา
+    public const GROUPS = [
+        'แจ้งให้คนอื่น' => ['g_t4' => 'สมัครสมาชิก', 'g_t3' => 'แจง / อัพเกรด', 'g_t1' => 'ยืนยันรับสิทธิ์', 'g_t2' => 'ReCashback'],
+        'ใช้ของตัวเอง' => ['self' => 'แจ้งให้ตัวเอง', 't5' => 'ซื้อสินค้า', 'sp' => 'SalePage'],
+        'รวมที่ใช้' => ['total' => 'รวม'],
+        'คนอื่นแจ้งให้เรา (ไม่นับในรวมที่ใช้)' => ['r_t4' => 'สมัครสมาชิก', 'r_t3' => 'แจง / อัพเกรด', 'r_t1' => 'ยืนยันรับสิทธิ์', 'r_t2' => 'ReCashback', 'recv' => 'รวมที่ได้รับ'],
+    ];
+
+    public static function columns(): array
+    {
+        return array_merge(...array_values(self::GROUPS));
+    }
+
     // แสดงให้ทราบ แต่ไม่นับในยอดรวม (ไม่ใช่การใช้ PV)
     public const EXCLUDED = ['6' => 'โอน PV', '9' => 'ปรับ PV เพิ่มคุณค่า'];
 
@@ -76,6 +92,13 @@ class PvSummary
         $cols[] = "SUM(CASE WHEN type = 3 AND NOT IFNULL($isSp, 0) THEN $pv ELSE 0 END) AS t3";
         $cols[] = "SUM(CASE WHEN $isSp THEN $pv * 2 ELSE 0 END) AS sp";
 
+        // แจ้งให้คนอื่น = มีผู้รับ และผู้รับไม่ใช่ผู้ทำรายการ
+        $other = "(IFNULL(to_customer_username, '') <> '' AND to_customer_username <> customer_username)";
+        $typed = ['t1' => 'type = 1', 't2' => 'type = 2', 't3' => "type = 3 AND NOT IFNULL($isSp, 0)", 't4' => 'type = 4'];
+        foreach ($typed as $k => $when) {
+            $cols[] = "SUM(CASE WHEN $when AND $other THEN $pv ELSE 0 END) AS g_$k";
+        }
+
         $rows = DB::table('jang_pv')
             ->where('status', 'Success')
             ->whereIn('type', [1, 2, 3, 4, 5])
@@ -84,25 +107,51 @@ class PvSummary
             ->selectRaw('customer_username AS username, ' . implode(', ', $cols))
             ->get();
 
+        $received = DB::table('jang_pv')
+            ->where('status', 'Success')
+            ->whereIn('type', [1, 2, 3, 4])
+            ->whereBetween('created_at', $between)
+            ->whereRaw("$other AND NOT IFNULL($isSp, 0)")
+            ->groupBy('to_customer_username')
+            ->selectRaw('to_customer_username AS username, ' . implode(', ', array_map(function ($k) use ($pv) {
+                return 'SUM(CASE WHEN type = ' . substr($k, 1) . " THEN $pv ELSE 0 END) AS $k";
+            }, self::TRANSFERABLE)))
+            ->get();
+
+        // รวมผู้ทำรายการกับผู้รับ (คนที่ได้รับอย่างเดียวก็ต้องมีแถว)
+        $spent = $rows->keyBy('username');
+        $got = $received->keyBy('username');
+        $usernames = $spent->keys()->merge($got->keys())->map(function ($u) {
+            return (string) $u;
+        })->unique()->values();
+
         $names = collect();
-        foreach ($rows->pluck('username')->filter()->chunk(1000) as $chunk) {
+        foreach ($usernames->filter()->chunk(1000) as $chunk) {
             $names = $names->union(DB::table('customers')->whereIn('user_name', $chunk->values())
                 ->get(['user_name', 'name', 'last_name'])->keyBy('user_name'));
         }
 
-        $rows = $rows->map(function ($r) use ($names) {
-            $c = $names->get($r->username);
-            $row = ['username' => (string) $r->username, 'name' => $c ? trim($c->name . ' ' . $c->last_name) : '-', 'total' => 0.0];
+        $rows = $usernames->map(function ($username) use ($names, $spent, $got) {
+            $c = $names->get($username);
+            $s = $spent->get($username);
+            $g = $got->get($username);
+            $row = ['username' => $username, 'name' => $c ? trim($c->name . ' ' . $c->last_name) : '-', 'used' => $s !== null, 'total' => 0.0, 'self' => 0.0, 'recv' => 0.0];
             foreach (array_keys(self::SOURCES) as $k) {
-                $row[$k] = (float) $r->$k;
+                $row[$k] = $s ? (float) $s->$k : 0.0;
                 $row['total'] += $row[$k];
+            }
+            foreach (self::TRANSFERABLE as $k) {
+                $row["g_$k"] = $s ? (float) $s->{"g_$k"} : 0.0;
+                $row['self'] += $row[$k] - $row["g_$k"];
+                $row["r_$k"] = $g ? (float) $g->$k : 0.0;
+                $row['recv'] += $row["r_$k"];
             }
             return $row;
         });
 
-        // ยอดรวมทั้งช่วง (ไม่ขึ้นกับคำค้นหา)
-        $totals = ['total' => $rows->sum('total'), 'people' => $rows->count()];
-        foreach (array_keys(self::SOURCES) as $k) {
+        // ยอดรวมทั้งช่วง (ไม่ขึ้นกับคำค้นหา) — จำนวนสมาชิกนับเฉพาะคนที่ใช้ PV
+        $totals = ['people' => $rows->where('used', true)->count()];
+        foreach (array_merge(array_keys(self::SOURCES), array_keys(self::columns())) as $k) {
             $totals[$k] = $rows->sum($k);
         }
 
@@ -115,7 +164,7 @@ class PvSummary
                 return mb_stripos($r['username'], $search) !== false || mb_stripos($r['name'], $search) !== false;
             });
         }
-        $sort = $sort === 'total' || isset(self::SOURCES[$sort]) ? $sort : 'total';
+        $sort = isset(self::columns()[$sort]) ? $sort : 'total';
         $rows = $rows->sortBy([[$sort, 'desc'], ['username', 'asc']])->values();
 
         return ['rows' => $rows, 'totals' => $totals, 'excluded' => $excluded];

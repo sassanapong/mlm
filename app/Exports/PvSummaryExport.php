@@ -31,13 +31,17 @@ class PvSummaryExport implements WithMultipleSheets
             $summary[] = [$label, (float) ($this->data['excluded'][$type] ?? 0)];
         }
 
-        $people = [array_merge(['รหัสสมาชิก', 'ชื่อ-สกุล'], array_values(PvSummary::SOURCES), ['รวม'])];
+        // หัวตารางสองแถว: ชื่อกลุ่ม แล้วชื่อคอลัมน์
+        $head = ['', ''];
+        foreach (PvSummary::GROUPS as $group => $cols) {
+            $head = array_merge($head, [$group], array_fill(0, count($cols) - 1, ''));
+        }
+        $people = [$head, array_merge(['รหัสสมาชิก', 'ชื่อ-สกุล'], array_values(PvSummary::columns()))];
         foreach ($this->data['rows'] as $r) {
             $line = [$r['username'], $r['name']];
-            foreach (array_keys(PvSummary::SOURCES) as $k) {
+            foreach (array_keys(PvSummary::columns()) as $k) {
                 $line[] = $r[$k];
             }
-            $line[] = $r['total'];
             $people[] = $line;
         }
 
