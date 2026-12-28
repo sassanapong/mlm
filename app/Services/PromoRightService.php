@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 class PromoRightService
 {
+    // ใช้สิทธิ์ได้ลึกกี่ชั้นตามสายผู้แนะนำ (1 = สายตรง)
+    const RIGHT_MAX_DEPTH = 5;
+
     /**
      * ตรวจรายการสินค้า [product_id => qty] ของผู้ซื้อที่ล็อกอิน
      * คืนข้อความ error หรือ null ถ้าผ่าน (null ด้วยถ้าไม่มีสินค้าโปรในรายการ)
@@ -261,8 +264,8 @@ class PromoRightService
             return 'รหัสนี้ถูกยกเลิกแล้ว ไม่สามารถรับสิทธิ์ได้';
         }
 
-        if ((string) $target->introduce_id !== (string) $ownerUserName) {
-            return 'ใช้สิทธิ์ได้เฉพาะลูกทีมสายตรงที่ท่านเป็นผู้แนะนำเท่านั้น';
+        if (!self::inDownline($ownerUserName, $target)) {
+            return 'ใช้สิทธิ์ได้เฉพาะลูกทีมตามสายผู้แนะนำของท่าน ไม่เกิน ' . self::RIGHT_MAX_DEPTH . ' ชั้น';
         }
 
         $position = PositionService::normalize($target->qualification_id);
@@ -271,6 +274,24 @@ class PromoRightService
         }
 
         return null;
+    }
+
+    // เดินขึ้นสายผู้แนะนำจากรหัสปลายทาง นับทุกรหัสตามสายจริง (รวม MC / ยกเลิก) ไม่เกิน RIGHT_MAX_DEPTH ชั้น
+    private static function inDownline($ownerUserName, $target): bool
+    {
+        if ((string) $target->user_name === (string) $ownerUserName) {
+            return false;
+        }
+
+        $sponsor = (string) $target->introduce_id;
+        for ($depth = 1; $depth <= self::RIGHT_MAX_DEPTH && $sponsor !== ''; $depth++) {
+            if ($sponsor === (string) $ownerUserName) {
+                return true;
+            }
+            $sponsor = (string) DB::table('customers')->where('user_name', $sponsor)->value('introduce_id');
+        }
+
+        return false;
     }
 
     // ตรวจรหัสปลายทางสำหรับหน้าจอ (ยังไม่ตัดสิทธิ์)
@@ -443,7 +464,7 @@ class PromoRightService
                 'status' => 'Success',
             ]);
 
-            // อัพตำแหน่ง + จ่าย Fast 5 ชั้นนับจากรหัสปลายทาง (ผู้แนะนำสายตรง = ผู้ถือสิทธิ์ ได้ชั้น 1)
+            // อัพตำแหน่ง + จ่าย Fast 5 ชั้นนับจากรหัสปลายทาง (ผู้ถือสิทธิ์ได้อัตราตามชั้นที่ตัวเองอยู่: สายตรง = ชั้น 1)
             $bonus = \App\Http\Controllers\Frontend\ConfirmCartController::runbonus_faststart(
                 $target->user_name,
                 $pv,

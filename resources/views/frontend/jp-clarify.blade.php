@@ -109,7 +109,7 @@
                               <div class="modal-body">
                                 <div>
                                 <p class="small text-muted mb-3">
-                                    ท่านมีสิทธิ์ที่ถือไว้ {{ count($promo_rights) }} สิทธิ์ ใช้ได้กับลูกทีมสายตรงที่ตำแหน่ง MB / MO / VIP / VVIP
+                                    ท่านมีสิทธิ์ที่ถือไว้ {{ count($promo_rights) }} สิทธิ์ ใช้ได้กับลูกทีมตามสายผู้แนะนำไม่เกิน 5 ชั้น ที่ตำแหน่ง MB / MO / VIP / VVIP
                                     เมื่อกดทำรายการ ระบบจะอัพตำแหน่งและจ่ายโบนัสทันที สิทธิ์ที่หมดอายุแล้วจะไม่สามารถถูกใช้งานได้
                                 </p>
                                 <form action="{{ route('use_promo_right') }}" method="POST" id="promo_right_form">
