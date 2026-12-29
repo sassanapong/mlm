@@ -36,7 +36,7 @@ class BonusSummaryController extends Controller
             'positions' => $positions,
             'fastStart' => $fastStart,
             'limits' => $limits,
-            'asOf' => '28 ธ.ค. 2026',
+            'asOf' => '29 ธ.ค. 2026',
         ]);
     }
 }

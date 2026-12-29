@@ -227,6 +227,8 @@ Route::get('checkcustomer_upline_upgrad', 'Frontend\JPController@checkcustomer_u
 Route::get('checkcustomer_promo_right', 'Frontend\JPController@checkcustomer_promo_right')->name('checkcustomer_promo_right');
 Route::post('use_promo_right', 'Frontend\JPController@use_promo_right')->name('use_promo_right')
   ->middleware('prevent-repeated-clicks');
+Route::post('take_promo_right_pv', 'Frontend\JPController@take_promo_right_pv')->name('take_promo_right_pv')
+  ->middleware('prevent-repeated-clicks');
 
 
 

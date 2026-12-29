@@ -250,6 +250,14 @@ class PromoRightService
             ->orderBy('r.expire_at')
             ->orderBy('r.id')
             ->select('r.id', 'r.promo_type', 'r.expire_at', 'r.source_code_order', 'd.product_name')
+            // PV ของสินค้า (ใช้แสดงตัวเลือกรับ PV เข้าบัญชีตัวเอง)
+            ->selectSub(function ($q) {
+                $q->from('products_cost')
+                    ->whereColumn('product_id_fk', 'r.product_id')
+                    ->where('business_location_id', 1)
+                    ->select('pv')
+                    ->limit(1);
+            }, 'pv')
             ->get();
     }
 
@@ -502,6 +510,119 @@ class PromoRightService
             ]);
 
             return ['status' => 'fail', 'message' => 'ใช้สิทธิ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้งหรือติดต่อเจ้าหน้าที่'];
+        }
+    }
+
+    /**
+     * ไม่อัพให้ลูกทีม: รับ PV ของสิทธิ์เข้า PV สะสมของเจ้าของสิทธิ์ แล้วนำไปแจง/โอนต่อเอง
+     * บันทึก jang_pv type 6 (โอน PV) จึงไม่เข้า Balance และไม่ถูกนับซ้ำตอนนำ PV ไปแจง
+     * ไม่สร้างออเดอร์ ไม่จ่ายโบนัส ไม่แตะตำแหน่ง / pv_all / pv_upgrad
+     *
+     * บวก customers.pv เป็นขั้นสุดท้าย และคืนสิทธิ์เองเมื่อล้มเหลว เผื่อตารางที่ทรานแซกชันย้อนไม่ได้
+     */
+    public static function takeRightPv($ownerUserName, $rightId): array
+    {
+        $claimed = false;
+        $code = null;
+
+        try {
+            DB::beginTransaction();
+
+            $owner = DB::table('customers')
+                ->where('user_name', $ownerUserName)
+                ->lockForUpdate()
+                ->first();
+
+            $right = DB::table('promo_rights')
+                ->where('id', $rightId)
+                ->where('owner_user_name', $ownerUserName)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$owner || !$right) {
+                DB::rollBack();
+                return ['status' => 'fail', 'message' => 'ไม่พบสิทธิ์ที่เลือก'];
+            }
+
+            if ($right->status !== 'held' || strtotime($right->expire_at) < time()) {
+                DB::rollBack();
+                return ['status' => 'fail', 'message' => 'สิทธิ์นี้ถูกใช้แล้วหรือหมดอายุ'];
+            }
+
+            $pv = (float) DB::table('products_cost')
+                ->where('product_id_fk', $right->product_id)
+                ->where('business_location_id', 1)
+                ->value('pv');
+
+            if ($pv <= 0) {
+                DB::rollBack();
+                return ['status' => 'fail', 'message' => 'สินค้าของสิทธิ์นี้ไม่มี PV กรุณาติดต่อเจ้าหน้าที่'];
+            }
+
+            // ตัดสิทธิ์แบบมีเงื่อนไข กันกดซ้ำ / ชนกับการใช้ให้ลูกทีม
+            $claimed = DB::table('promo_rights')
+                ->where('id', $right->id)
+                ->where('status', 'held')
+                ->update([
+                    'status' => 'used',
+                    'used_for_user_name' => $ownerUserName,
+                    'used_at' => now(),
+                    'updated_at' => now(),
+                ]) === 1;
+
+            if (!$claimed) {
+                DB::rollBack();
+                return ['status' => 'fail', 'message' => 'สิทธิ์นี้ถูกใช้แล้วหรือหมดอายุ'];
+            }
+
+            $pv_old = (float) $owner->pv;
+            $code = \App\Http\Controllers\Frontend\FC\RunCodeController::db_code_pv();
+
+            \App\Jang_pv::create([
+                'code' => $code,
+                'customer_username' => $ownerUserName,
+                'to_customer_username' => $ownerUserName,
+                'customers_username_tranfer' => $ownerUserName,
+                'position' => PositionService::normalize($owner->qualification_id),
+                'pv_old' => $pv_old,
+                'pv_old_recive' => $pv_old,
+                'pv' => $pv,
+                'pv_balance' => $pv_old + $pv,
+                'pv_balance_recive' => $pv_old + $pv,
+                'type' => 6,
+                'status' => 'Success',
+                'note_orther' => 'รับ PV จากสิทธิ์โปร (ออเดอร์ซื้อ ' . $right->source_code_order . ')',
+            ]);
+
+            DB::table('customers')
+                ->where('id', $owner->id)
+                ->update(['pv' => DB::raw('IFNULL(pv, 0) + ' . $pv)]);
+
+            DB::commit();
+
+            return ['status' => 'success', 'message' => 'รับ ' . number_format($pv) . ' PV เข้าบัญชีของท่านแล้ว'];
+        } catch (\Throwable $e) {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if ($claimed) {
+                DB::table('promo_rights')
+                    ->where('id', $rightId)
+                    ->where('used_for_user_name', $ownerUserName)
+                    ->update(['status' => 'held', 'used_for_user_name' => null, 'used_at' => null]);
+            }
+            if ($code) {
+                DB::table('jang_pv')->where('code', $code)->where('customer_username', $ownerUserName)->delete();
+            }
+
+            \Illuminate\Support\Facades\Log::error('promo right take pv failed', [
+                'owner' => $ownerUserName,
+                'right_id' => $rightId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return ['status' => 'fail', 'message' => 'รับ PV ไม่สำเร็จ กรุณาลองใหม่อีกครั้งหรือติดต่อเจ้าหน้าที่'];
         }
     }
 

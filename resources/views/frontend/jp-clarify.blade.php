@@ -104,13 +104,13 @@
                           <div class="modal-dialog modal-lg modal-dialog-centered">
                             <div class="modal-content borderR25">
                               <div class="modal-header justify-content-center">
-                                <h5 class="modal-title">จัดการโปร : ใช้สิทธิ์อัพ STAR ให้ลูกทีม</h5>
+                                <h5 class="modal-title">จัดการโปร : สิทธิ์อัพ STAR</h5>
                               </div>
                               <div class="modal-body">
                                 <div>
                                 <p class="small text-muted mb-3">
-                                    ท่านมีสิทธิ์ที่ถือไว้ {{ count($promo_rights) }} สิทธิ์ ใช้ได้กับลูกทีมตามสายผู้แนะนำไม่เกิน 5 ชั้น ที่ตำแหน่ง MB / MO / VIP / VVIP
-                                    เมื่อกดทำรายการ ระบบจะอัพตำแหน่งและจ่ายโบนัสทันที สิทธิ์ที่หมดอายุแล้วจะไม่สามารถถูกใช้งานได้
+                                    ท่านมีสิทธิ์ที่ถือไว้ {{ count($promo_rights) }} สิทธิ์ เลือกได้ว่าจะใช้อัพ STAR ให้ลูกทีม (ตามสายผู้แนะนำไม่เกิน 5 ชั้น ที่ตำแหน่ง MB / MO / VIP / VVIP ระบบอัพตำแหน่งและจ่ายโบนัสทันที)
+                                    หรือรับ PV เข้าบัญชีของท่านเพื่อนำไปแจงหรือโอนต่อ สิทธิ์ที่หมดอายุแล้วจะไม่สามารถถูกใช้งานได้
                                 </p>
                                 <form action="{{ route('use_promo_right') }}" method="POST" id="promo_right_form">
                                     @csrf
@@ -119,22 +119,33 @@
                                             <label class="form-label">เลือกสิทธิ์</label>
                                             <select class="form-select" name="right_id" id="promo_right_id">
                                                 @foreach ($promo_rights as $r)
-                                                    <option value="{{ $r->id }}">
+                                                    <option value="{{ $r->id }}" data-pv="{{ (float) $r->pv }}">
                                                         {{ $r->product_name ?: 'โปรโมชั่น' }} — หมดอายุ {{ date('d/m/Y', strtotime($r->expire_at)) }}
                                                     </option>
                                                 @endforeach
                                             </select>
                                         </div>
-                                        <div class="col-md-7">
+                                        <div class="col-md-12">
+                                            <div class="form-check form-check-inline">
+                                                <input class="form-check-input" type="radio" name="promo_mode" id="promo_mode_team" value="team" checked>
+                                                <label class="form-check-label" for="promo_mode_team">ใช้อัพ STAR ให้ลูกทีม</label>
+                                            </div>
+                                            <div class="form-check form-check-inline">
+                                                <input class="form-check-input" type="radio" name="promo_mode" id="promo_mode_pv" value="pv">
+                                                <label class="form-check-label" for="promo_mode_pv">รับ PV เข้าบัญชีตัวเอง</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-7 promo-team-field">
                                             <label class="form-label">รหัสสมาชิกลูกทีม</label>
                                             <input type="text" class="form-control" id="promo_user_name_target" autocomplete="off">
                                             <input type="hidden" name="input_user_name_target" id="promo_input_user_name_target">
                                         </div>
-                                        <div class="col-md-5">
+                                        <div class="col-md-5 promo-team-field">
                                             <button type="button" class="btn btn-outline-secondary w-100" id="promo_check_btn">ตรวจสอบรหัส</button>
                                         </div>
                                     </div>
                                     <div class="mt-2 small" id="promo_check_result"></div>
+                                    <div class="mt-3 d-none" id="promo_pv_info"></div>
                                 </form>
                                 </div>
                               </div>
@@ -1495,8 +1506,38 @@
                 $('#promo_submit_btn').addClass('d-none');
             }
 
+            function isPvMode() {
+                return $('#promo_mode_pv').is(':checked');
+            }
+
+            function selectedPv() {
+                return parseFloat($('#promo_right_id option:selected').data('pv')) || 0;
+            }
+
+            // สลับระหว่าง "อัพให้ลูกทีม" กับ "รับ PV เข้าบัญชีตัวเอง" (ส่งคนละปลายทาง)
+            function renderPromoMode() {
+                var pvMode = isPvMode();
+                resetPromoCheck();
+                $('#promo_check_result').html('');
+                $('.promo-team-field').toggleClass('d-none', pvMode);
+                $('#promo_pv_info').toggleClass('d-none', !pvMode);
+                $('#promo_right_form').attr('action', pvMode ?
+                    '{{ route('take_promo_right_pv') }}' : '{{ route('use_promo_right') }}');
+
+                if (pvMode) {
+                    var pv = selectedPv();
+                    $('#promo_pv_info').html(pv > 0 ?
+                        '<span class="text-success">ท่านจะได้รับ <b>+' + pv.toLocaleString() + ' PV</b> เข้า PV สะสม แล้วนำไปแจงหรือโอนต่อได้</span>' :
+                        '<span class="text-danger">สินค้าของสิทธิ์นี้ไม่มี PV</span>');
+                    $('#promo_submit_btn').toggleClass('d-none', pv <= 0);
+                }
+            }
+
+            $('input[name="promo_mode"], #promo_right_id').on('change', renderPromoMode);
+            renderPromoMode();
+
             // เปลี่ยนรหัสหรือสิทธิ์ที่เลือก ต้องตรวจสอบใหม่
-            $('#promo_user_name_target, #promo_right_id').on('input change', function() {
+            $('#promo_user_name_target').on('input change', function() {
                 resetPromoCheck();
                 $('#promo_check_result').html('');
             });
@@ -1536,6 +1577,12 @@
             });
 
             $('#promo_right_form').on('submit', function(e) {
+                if (isPvMode()) {
+                    if (selectedPv() <= 0 || !confirm('ยืนยันรับ ' + selectedPv().toLocaleString() + ' PV เข้าบัญชีของท่าน ? สิทธิ์จะถูกใช้และย้อนกลับไม่ได้')) {
+                        e.preventDefault();
+                    }
+                    return;
+                }
                 if ($('#promo_input_user_name_target').val() === '') {
                     e.preventDefault();
                     return;

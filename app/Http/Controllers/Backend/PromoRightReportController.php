@@ -37,7 +37,12 @@ class PromoRightReportController extends Controller
             })
             ->addColumn('status_text', function ($r) use ($text) {
                 $cls = ['held' => 'text-primary', 'used' => 'text-success', 'expired' => 'text-danger'][$r->eff_status] ?? '';
-                return '<span class="' . $cls . '">' . e($text[$r->eff_status] ?? $r->eff_status) . '</span>';
+                $label = $text[$r->eff_status] ?? $r->eff_status;
+                // ใช้ให้ตัวเอง = รับ PV เข้าบัญชีตัวเอง (ใช้ให้ลูกทีมจะเป็นรหัสอื่นเสมอ)
+                if ($r->eff_status === 'used' && $r->used_for_user_name === $r->owner_user_name) {
+                    $label = 'รับเป็น PV';
+                }
+                return '<span class="' . $cls . '">' . e($label) . '</span>';
             })
             ->editColumn('used_for_user_name', function ($r) {
                 return $r->used_for_user_name ?: '-';

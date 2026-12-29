@@ -98,6 +98,21 @@ class JPController extends Controller
     }
 
 
+    // ไม่อัพให้ลูกทีม: รับ PV ของสิทธิ์เข้าบัญชีตัวเอง
+    public function take_promo_right_pv(Request $rs)
+    {
+        $result = \App\Services\PromoRightService::takeRightPv(
+            Auth::guard('c_user')->user()->user_name,
+            (int) $rs->right_id
+        );
+
+        if ($result['status'] === 'success') {
+            return redirect('jp_clarify')->withSuccess($result['message']);
+        }
+
+        return redirect('jp_clarify')->withError($result['message']);
+    }
+
     public function jp_transfer()
     {
         return view('frontend/jp-transfer');
