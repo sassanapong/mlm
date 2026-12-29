@@ -1064,7 +1064,7 @@ function checkRegisterDup(el, field) {
     });
 }
 $(document).on('keyup blur', '[name=id_card]', function() {
-    if ($(this).val().length >= 13) { checkRegisterDup(this, 'id_card'); } else { $(this).nextAll('.dup-err').text(''); }
+    if ($(this).val().length >= ($('#nation_id').val() == 1 ? 13 : 6)) { checkRegisterDup(this, 'id_card'); } else { $(this).nextAll('.dup-err').text(''); }
 });
 $(document).on('keyup blur', '[name=phone]', function() {
     if ($(this).val().length >= 10) { checkRegisterDup(this, 'phone'); } else { $(this).nextAll('.dup-err').text(''); }

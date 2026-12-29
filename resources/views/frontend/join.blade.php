@@ -583,7 +583,9 @@
 
         // ---------- ขั้นตอนที่ 2 ----------
         $('#nation_id').on('change', function() {
-            $('#id_card').attr('maxlength', $(this).val() == '1' ? 13 : 15).val('');
+            var thai = $(this).val() == '1';
+            // พาสปอร์ตมีตัวอักษร มือถือต้องไม่ขึ้นแป้นตัวเลขล้วน
+            $('#id_card').attr({ maxlength: thai ? 13 : 15, inputmode: thai ? 'numeric' : 'text' }).val('');
         });
         $('#id_card, [name=phone], [name=card_phone], [name=same_phone], [name=bank_no]').on('input', function() {
             if ($(this).attr('id') === 'id_card' && $('#nation_id').val() != '1') return;
@@ -599,7 +601,7 @@
                 if (r.exists && $.trim($(el).val()) === v) { $msg.text(r.message); }
             });
         }
-        $('#id_card').on('input blur', function() { checkRegisterDup(this, 'id_card', 13); });
+        $('#id_card').on('input blur', function() { checkRegisterDup(this, 'id_card', $('#nation_id').val() == '1' ? 13 : 6); });
         $('[name=phone]').on('input blur', function() { checkRegisterDup(this, 'phone', 10); });
         $('[name=bank_no]').on('input blur', function() { checkRegisterDup(this, 'bank_no', 10); });
 

@@ -106,7 +106,7 @@ class PublicRegisterController extends Controller
                 'month' => 'required',
                 'year' => 'required',
                 'nation_id' => 'required',
-                'id_card' => $request->nation_id == 1 ? 'required|digits:13' : 'required|min:13',
+                'id_card' => RegisterGuard::idCardRule($request->nation_id),
                 'phone' => 'required|numeric|digits:10',
                 'email' => 'nullable|email',
             ];
@@ -162,6 +162,8 @@ class PublicRegisterController extends Controller
             'mimes' => 'รองรับไฟล์นามสกุล jpeg, jpg, png เท่านั้น',
             'max' => 'ไฟล์ต้องมีขนาดไม่เกิน 5 MB',
         ];
+
+        $messages += RegisterGuard::idCardMessages($request->nation_id);
 
         return [$rules, $messages];
     }

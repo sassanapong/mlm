@@ -283,7 +283,7 @@ class CustomerServiceController extends Controller
             'name' => 'required',
             'last_name' => 'required',
             'gender' => 'required',
-            'id_card' => 'required|min:13',
+            'id_card' => $request->nation_id == 1 ? 'required|min:13' : \App\Support\RegisterGuard::idCardRule($request->nation_id),
             'phone' => 'required|numeric',
             'day' => 'required',
             'month' => 'required',
@@ -315,6 +315,8 @@ class CustomerServiceController extends Controller
             'phone.required' => 'กรุณากรอกข้อมูล',
             // END ข้อมูลส่วนตัว
         ];
+
+        $message_err = array_merge($message_err, \App\Support\RegisterGuard::idCardMessages($request->nation_id));
 
         $validator = Validator::make(
             $request->all(),
@@ -352,6 +354,9 @@ class CustomerServiceController extends Controller
             }
 
 
+
+            // ฟอร์มส่งสัญชาติมาเป็น id แต่คอลัมน์ nation_id เก็บเป็นชื่อ
+            $dataPrepare['nation_id'] = \App\Support\RegisterGuard::nationName($request->nation_id);
 
             $query = Customers::where('id', $request->customers_id)->update($dataPrepare);
             return response()->json(['status' => 'success'], 200);

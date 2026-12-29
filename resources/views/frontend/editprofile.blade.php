@@ -167,8 +167,10 @@
                                             class="text-danger nation_id_err _err">*</span></label>
                                     <select class="form-select disabled_select" name="nation_id" id="">
                                         <option disabled>เลือกสัญชาติ</option>
-                                        <option {{ $customers_info->nation_id == 'ไทย' ? 'selected' : '' }}
-                                            value="ไทย">ไทย</option>
+                                        @foreach (DB::table('dataset_business_location')->get() as $r)
+                                            <option {{ ($customers_info->business_location_id ?: 1) == $r->id ? 'selected' : '' }}
+                                                value="{{ $r->name }}">{{ $r->name }}</option>
+                                        @endforeach
 
                                     </select>
                                 </div>

@@ -182,7 +182,7 @@ class RegisterController extends Controller
             'last_name' => 'required',
             'gender' => 'required',
             'business_name' => 'required',
-            'id_card' => $request->nation_id == 1 ? 'required|digits:13' : 'required|min:13',
+            'id_card' => \App\Support\RegisterGuard::idCardRule($request->nation_id),
             'phone' => 'required|numeric',
             'day' => 'required',
             'month' => 'required',
@@ -293,6 +293,8 @@ class RegisterController extends Controller
             $message_err['involved.required'] = 'กรุณากรอกข้อมูล';
         }
 
+        $message_err = array_merge($message_err, \App\Support\RegisterGuard::idCardMessages($request->nation_id));
+
         $validator = Validator::make(
             $request->all(),
             $rule,
@@ -393,7 +395,7 @@ class RegisterController extends Controller
                     'business_name' => $request->business_name,
                     'phone' => $request->phone,
                     'birth_day' => $birth_day,
-                    'nation_id' => 'ไทย',
+                    'nation_id' => \App\Support\RegisterGuard::nationName($request->nation_id),
                     'business_location_id' => $request->nation_id,
                     'qualification_id' => $position_register,
                     'id_card' => $request->id_card,
@@ -429,7 +431,7 @@ class RegisterController extends Controller
                     'business_name' => $request->business_name,
                     'phone' => $request->phone,
                     'birth_day' => $birth_day,
-                    'nation_id' => 'ไทย',
+                    'nation_id' => \App\Support\RegisterGuard::nationName($request->nation_id),
                     'business_location_id' => $request->nation_id,
                     'qualification_id' => $position_register,
                     'id_card' => $request->id_card,

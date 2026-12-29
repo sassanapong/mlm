@@ -222,7 +222,7 @@
                             <option disabled>เลือกสัญชาติ</option>
                             @php $region = DB::table('dataset_business_location')->get(); @endphp
                             @foreach ($region as $r)
-                                <option {{ $customers_info->nation_id == $r->id ? 'selected' : '' }}
+                                <option {{ ($customers_info->business_location_id ?: 1) == $r->id ? 'selected' : '' }}
                                     value="{{ $r->id }}">{{ $r->name }}</option>
                             @endforeach
 
@@ -231,7 +231,7 @@
                     <div class="col-span-4">
                         <label for="" class="form-label">เลขบัตรประชาชน <span
                                 class="text-danger id_card_err _err">*</span></label>
-                        <input name="id_card" type="text" class="form-control" maxlength="13" id=""
+                        <input name="id_card" type="text" class="form-control" maxlength="15" id=""
                             value="{{ $customers_info->id_card }}">
                     </div>
                     <div class="col-span-4">

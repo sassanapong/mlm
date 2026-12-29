@@ -408,7 +408,7 @@ class PublicRegisterService
                 'gender' => $form['gender'],
                 'business_name' => $form['business_name'],
                 'birth_day' => $birth_day,
-                'nation_id' => 'ไทย',
+                'nation_id' => \App\Support\RegisterGuard::nationName($form['nation_id']),
                 'business_location_id' => $form['nation_id'],
                 'qualification_id' => $position,
                 'id_card' => $form['id_card'],
