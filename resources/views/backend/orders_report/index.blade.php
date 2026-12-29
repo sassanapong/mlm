@@ -7,7 +7,26 @@
 @endsection
 
 @section('css')
-
+<style>
+    .so-export { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    .so-card { padding: 24px; }
+    .so-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; align-items: end; }
+    .so-filter label { display: block; margin-bottom: 6px; }
+    .so-filter .form-control { width: 100%; height: 40px; }
+    .so-filter button { height: 40px; min-width: 110px; }
+    .so-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin: 24px 0; }
+    .so-stat { border: 1px solid #e2e8f0; border-left: 4px solid #064e3b; border-radius: 8px; padding: 16px 20px; background: #f8fafc; }
+    .so-stat-label { color: #64748b; font-size: .875rem; }
+    .so-stat-value { font-size: 1.35rem; font-weight: 600; white-space: nowrap; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+    .so-stat-count { color: #64748b; font-size: .75rem; }
+    .so-table .dataTables_length { margin-bottom: 12px; }
+    .so-table .dataTables_length select { min-width: 80px; margin: 0 6px; }
+    .so-table .dataTables_info { margin-top: 12px; }
+    .so-table .dataTables_paginate { margin-top: 12px; }
+    .so-table table.dataTable thead th { background: #f1f5f9; padding: 12px 14px; border-bottom: 1px solid #cbd5e1; }
+    .so-table table.dataTable tbody td { padding: 12px 14px; }
+    .so-table table.dataTable tfoot td { padding: 12px 14px; font-weight: 600; }
+</style>
 @endsection
 @section('head_text')
 <nav aria-label="breadcrumb" class="-intro-x mr-auto hidden sm:flex">
@@ -24,113 +43,72 @@
                 <h2 class="text-lg font-medium mr-auto">
                     รายงานยอดขาย
                 </h2>
+                <div class="so-export">
+                    <button id="export-excel" type="button" class="btn btn-outline-primary">Excel รายสินค้า</button>
+                    <button id="export-orders" type="button" class="btn btn-primary">Excel รายออเดอร์ (ค่าส่ง)</button>
+                </div>
             </div>
 
 
-            <div class="intro-y box p-5 mt-5">
-                <div class="flex flex-col sm:flex-row sm:items-end xl:items-start mb-2">
-                    <form id="tabulator-html-filter-form" class="xl:flex sm:mr-auto">
-                        <div class="sm:flex items-center sm:mr-4">
-
-                            <div class="col-span-12 sm:col-span-6"> <label for="modal-datepicker-1" class="form-label">UserName</label> <input type="text"  id="user_name" class="form-control sm:w-40 2xl:w-full mt-2 sm:mt-0" placeholder="เลขบิล"> </div>
-                            <div class="col-span-12 sm:col-span-6"> <label for="modal-datepicker-1" class="form-label">Code</label> <input type="text"  id="code_order" class="form-control sm:w-40 2xl:w-full mt-2 sm:mt-0" placeholder="เลขบิล"> </div>
+            <div class="intro-y box so-card mt-5">
+                <form id="tabulator-html-filter-form" class="so-filter">
+                        <div>
+                            <label for="user_name" class="form-label">UserName</label>
+                            <input type="text" id="user_name" class="form-control" placeholder="รหัสสมาชิก">
                         </div>
-
-                        <div class="sm:flex items-center sm:mr-4">
-
-
-                                <div class="col-span-12 sm:col-span-6"> <label for="modal-datepicker-1" class="form-label">From</label> <input type="date" id="s_date" class="form-control" value="{{date('Y-m-d')}}"> </div>
-                                <div class="col-span-12 sm:col-span-6"> <label for="modal-datepicker-2" class="form-label">To</label> <input type="date" id="e_date" class="form-control"  value="{{date('Y-m-d')}}"> </div>
-                                <div class="col-span-12 sm:col-span-6"> <label for="payment_type" class="form-label">ประเภทชำระเงิน</label>
-                                    <select id="payment_type" class="form-control sm:w-40 2xl:w-full mt-2 sm:mt-0">
-                                        <option value="">ทั้งหมด</option>
-                                        <option value="ewallet">หักเงิน eWallet</option>
-                                        <option value="payso"> ชำระผ่าน Payment</option>
-                                    </select>
-                                </div>
+                        <div>
+                            <label for="code_order" class="form-label">Code</label>
+                            <input type="text" id="code_order" class="form-control" placeholder="เลขบิล">
                         </div>
-
-
-                        <div class="mt-2 xl:mt-0">
-                            <div class="col-span-12 sm:col-span-6 mt-6"><button id="search-form" type="button"
-                                class="btn btn-primary w-full sm:w-16">ค้นหา</button>
-                            </div>
-                            {{-- <button id="tabulator-html-filter-reset" type="button"
-                                class="btn btn-secondary w-full sm:w-16 mt-2 sm:mt-0 sm:ml-1">Reset</button> --}}
+                        <div>
+                            <label for="s_date" class="form-label">From</label>
+                            <input type="date" id="s_date" class="form-control" value="{{date('Y-m-d')}}">
                         </div>
-                    </form>
-                    {{-- <div class="flex mt-5 sm:mt-0">
-
-                        <div class="dropdown w-1/2 sm:w-auto">
-                            <button class="dropdown-toggle btn btn-outline-secondary w-full sm:w-auto" aria-expanded="false"
-                                data-tw-toggle="dropdown"> <svg xmlns="http://www.w3.org/2000/svg" width="24"
-                                    height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                    stroke-linecap="round" stroke-linejoin="round" icon-name="file-text"
-                                    data-lucide="file-text" class="lucide lucide-file-text w-4 h-4 mr-2">
-                                    <path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                                    <line x1="10" y1="9" x2="8" y2="9"></line>
-                                </svg> Export <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                    viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                                    stroke-linecap="round" stroke-linejoin="round" icon-name="chevron-down"
-                                    data-lucide="chevron-down" class="lucide lucide-chevron-down w-4 h-4 ml-auto sm:ml-2">
-                                    <polyline points="6 9 12 15 18 9"></polyline>
-                                </svg> </button>
-                            <div class="dropdown-menu w-40">
-                                <ul class="dropdown-content">
-
-
-                                    <li>
-                                        <a id="tabulator-export-xlsx" href="javascript:;" class="dropdown-item"> <svg
-                                                xmlns="http://www.w3.org/2000/svg" width="24" height="24"
-                                                viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                                                icon-name="file-text" data-lucide="file-text"
-                                                class="lucide lucide-file-text w-4 h-4 mr-2">
-                                                <path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z">
-                                                </path>
-                                                <polyline points="14 2 14 8 20 8"></polyline>
-                                                <line x1="16" y1="13" x2="8" y2="13">
-                                                </line>
-                                                <line x1="16" y1="17" x2="8" y2="17">
-                                                </line>
-                                                <line x1="10" y1="9" x2="8" y2="9">
-                                                </line>
-                                            </svg> Export XLSX </a>
-                                    </li>
-
-                                </ul>
-                            </div>
+                        <div>
+                            <label for="e_date" class="form-label">To</label>
+                            <input type="date" id="e_date" class="form-control" value="{{date('Y-m-d')}}">
                         </div>
-                    </div> --}}
-                </div>
-                <div class="grid grid-cols-12 gap-4 mb-4">
-                    <div class="col-span-12 md:col-span-4">
-                        <div class="box p-4 border border-slate-200">
-                            <div class="text-slate-500 text-sm">หักเงิน eWallet</div>
-                            <div class="text-xl font-medium mt-1"><span id="summary_ewallet_amount">0.00</span> บาท</div>
-                            <div class="text-slate-500 text-xs mt-1"><span id="summary_ewallet_count">0</span> ออเดอร์</div>
+                        <div>
+                            <label for="payment_type" class="form-label">ประเภทชำระเงิน</label>
+                            <select id="payment_type" class="form-control">
+                                <option value="">ทั้งหมด</option>
+                                <option value="ewallet">หักเงิน eWallet</option>
+                                <option value="payso">ชำระผ่าน Payment</option>
+                            </select>
                         </div>
+                        <div>
+                            <label for="has_shipping" class="form-label">ค่าขนส่ง</label>
+                            <select id="has_shipping" class="form-control">
+                                <option value="">ทั้งหมด</option>
+                                <option value="1">เฉพาะบิลที่มีค่าส่ง</option>
+                            </select>
+                        </div>
+                        <div><button id="search-form" type="button" class="btn btn-primary w-full">ค้นหา</button></div>
+                </form>
+
+                <div class="so-summary">
+                    <div class="so-stat">
+                        <div class="so-stat-label">หักเงิน eWallet (รวมค่าส่ง)</div>
+                        <div class="so-stat-value"><span id="summary_ewallet_amount">0.00</span> บาท</div>
+                        <div class="so-stat-count"><span id="summary_ewallet_count">0</span> ออเดอร์</div>
                     </div>
-                    <div class="col-span-12 md:col-span-4">
-                        <div class="box p-4 border border-slate-200">
-                            <div class="text-slate-500 text-sm">ชำระผ่าน Payment</div>
-                            <div class="text-xl font-medium mt-1"><span id="summary_payso_amount">0.00</span> บาท</div>
-                            <div class="text-slate-500 text-xs mt-1"><span id="summary_payso_count">0</span> ออเดอร์</div>
-                        </div>
+                    <div class="so-stat">
+                        <div class="so-stat-label">ชำระผ่าน Payment (รวมค่าส่ง)</div>
+                        <div class="so-stat-value"><span id="summary_payso_amount">0.00</span> บาท</div>
+                        <div class="so-stat-count"><span id="summary_payso_count">0</span> ออเดอร์</div>
                     </div>
-                    <div class="col-span-12 md:col-span-4">
-                        <div class="box p-4 border border-slate-200">
-                            <div class="text-slate-500 text-sm">อื่นๆ</div>
-                            <div class="text-xl font-medium mt-1"><span id="summary_other_amount">0.00</span> บาท</div>
-                            <div class="text-slate-500 text-xs mt-1"><span id="summary_other_count">0</span> ออเดอร์</div>
-                        </div>
+                    <div class="so-stat">
+                        <div class="so-stat-label">โอนเงิน (รวมค่าส่ง)</div>
+                        <div class="so-stat-value"><span id="summary_other_amount">0.00</span> บาท</div>
+                        <div class="so-stat-count"><span id="summary_other_count">0</span> ออเดอร์</div>
+                    </div>
+                    <div class="so-stat">
+                        <div class="so-stat-label">ค่าขนส่ง (รวมอยู่ในยอดข้างต้นแล้ว)</div>
+                        <div class="so-stat-value"><span id="summary_shipping_amount">0.00</span> บาท</div>
+                        <div class="so-stat-count"><span id="summary_shipping_count">0</span> ออเดอร์ที่มีค่าส่ง</div>
                     </div>
                 </div>
-                <div class="overflow-x-auto">
-                <div class="table-responsive">
+                <div class="so-table overflow-x-auto">
                     <table id="workL" class="table table-striped table-hover dt-responsive display nowrap"
                         cellspacing="0">
 
@@ -153,13 +131,7 @@
                             </tr>
                         </tfoot>
                     </table>
-
                 </div>
-                </div>
-
-                {{-- <table id="workL" class="table table-bordered nowrap mt-2">
-
-                </table> --}}
             </div>
 
     @endsection
@@ -188,9 +160,7 @@
         <script type="text/javascript">
 
         function numberWithCommas(x) {
-        // x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        rs = parseFloat(x).toFixed(2);
-        return rs;
+        return parseFloat(x || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         }
 
@@ -200,21 +170,96 @@
             var other = summary.other || {};
 
             $('#summary_ewallet_amount').text(numberWithCommas(ewallet.net_total || 0));
-            $('#summary_ewallet_count').text(ewallet.order_count || 0);
+            $('#summary_ewallet_count').text(Number(ewallet.order_count || 0).toLocaleString('en-US'));
             $('#summary_payso_amount').text(numberWithCommas(payso.net_total || 0));
-            $('#summary_payso_count').text(payso.order_count || 0);
+            $('#summary_payso_count').text(Number(payso.order_count || 0).toLocaleString('en-US'));
             $('#summary_other_amount').text(numberWithCommas(other.net_total || 0));
-            $('#summary_other_count').text(other.order_count || 0);
+            $('#summary_other_count').text(Number(other.order_count || 0).toLocaleString('en-US'));
         }
+        // ตารางมีแค่หน้าปัจจุบัน จึงดึงทุกรายการทีละชุดมาก่อนค่อยสร้างไฟล์ Excel
+        async function exportAllToExcel() {
+            var dt = table_order, button = $('#export-excel');
+            var chunk = 1000, rows = [], json;
+            button.prop('disabled', true).text('กำลังเตรียมไฟล์...');
+
+            try {
+                do {
+                    var params = $.extend({}, dt.ajax.params(), { start: rows.length, length: chunk });
+                    json = await $.ajax({ url: dt.ajax.url() || '{{ route('order_report_datable') }}', data: params });
+                    rows = rows.concat(json.data);
+                } while (json.data.length === chunk);
+
+                var totals = json.footer_totals || {};
+                var footer = ['', '', '', '', '', '', '', '', 'Total', numberWithCommas(totals.total_price),
+                    numberWithCommas(totals.discount), numberWithCommas(totals.total), '', ''];
+                downloadExcel(rows, dt.settings()[0].aoColumns.map(function(c) {
+                    return { data: c.mData, title: c.sTitle };
+                }), footer, document.title);
+            } catch (error) {
+                alert('สร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองใหม่หรือเลือกช่วงวันที่ให้สั้นลง');
+            } finally {
+                button.prop('disabled', false).text('Excel รายสินค้า');
+            }
+        }
+
+        function downloadExcel(rows, columns, footer, title) {
+            var temp = $('<table><tfoot><tr>' + footer.map(function(v) { return '<td>' + v + '</td>'; }).join('') + '</tr></tfoot></table>')
+                .hide().appendTo('body');
+            var table = temp.DataTable({
+                data: rows,
+                columns: columns,
+                dom: 'Bt',
+                ordering: false,
+                paging: false,
+                deferRender: true,
+                buttons: [{ extend: 'excelHtml5', title: title }]
+            });
+            table.button(0).trigger();
+            setTimeout(function() { table.destroy(); temp.remove(); }, 2000);
+        }
+
+        // หนึ่งบิลหนึ่งแถว เน้นค่าขนส่ง ใช้ตัวกรองของการค้นหาครั้งล่าสุด
+        async function exportOrdersToExcel() {
+            var button = $('#export-orders');
+            button.prop('disabled', true).text('กำลังเตรียมไฟล์...');
+
+            try {
+                var params = $.extend({}, table_order.ajax.params(), { export: 'orders' });
+                var json = await $.ajax({ url: '{{ route('order_report_datable') }}', data: params });
+                var sum = function(key) {
+                    return json.data.reduce(function(total, row) { return total + row[key]; }, 0).toFixed(2);
+                };
+                var columns = [
+                    { data: 'date', title: 'วันที่สั่งซื้อ' },
+                    { data: 'code_order', title: 'รหัสการสั่งซื้อ' },
+                    { data: 'user_name', title: 'รหัสสมาชิก' },
+                    { data: 'name', title: 'ชื่อ-สกุล', render: $.fn.dataTable.render.text() },
+                    { data: 'payment_type', title: 'ประเภทชำระเงิน' },
+                    { data: 'sum_price', title: 'ยอดสินค้า' },
+                    { data: 'discount', title: 'ส่วนลด' },
+                    { data: 'shipping_price', title: 'ค่าขนส่ง' },
+                    { data: 'total_price', title: 'ยอดชำระ (รวมค่าส่ง)' }
+                ];
+                var footer = ['', '', '', '', 'Total', sum('sum_price'), sum('discount'), sum('shipping_price'), sum('total_price')];
+
+                downloadExcel(json.data, columns, footer, 'รายงานยอดขายรายออเดอร์');
+            } catch (error) {
+                alert('สร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองใหม่หรือเลือกช่วงวันที่ให้สั้นลง');
+            } finally {
+                button.prop('disabled', false).text('Excel รายออเดอร์ (ค่าส่ง)');
+            }
+        }
+
             $(function() {
                 table_order = $('#workL').DataTable({
-                    dom: 'Bfrtip',
-                    buttons: ['excel'],
+                    dom: 'lrtip',
                     searching: false,
                     ordering: false,
-                    lengthChange: false,
+                    lengthChange: true,
+                    lengthMenu: [25, 50, 100, 500],
+                    pageLength: 50,
                     responsive: true,
-                    paging: false,
+                    paging: true,
                     processing: true,
                     serverSide: true,
                     "language": {
@@ -240,11 +285,15 @@
                         d.s_date = $('#s_date').val();
                         d.e_date = $('#e_date').val();
                         d.payment_type = $('#payment_type').val();
+                        d.has_shipping = $('#has_shipping').val();
 
 
                         },
                         dataSrc: function(json) {
                             updatePaymentSummary(json.payment_summary || {});
+                            var shipping = json.shipping_summary || {};
+                            $('#summary_shipping_amount').text(numberWithCommas(shipping.total || 0));
+                            $('#summary_shipping_count').text(Number(shipping.order_count || 0).toLocaleString('en-US'));
                             return json.data;
                         },
                     },
@@ -348,55 +397,19 @@
 
                     ], order: [[2, 'ASC']],
 
-            "footerCallback": function(row, data, start, end, display) {
-                var api = this.api(),
-                    data;
+            "footerCallback": function() {
+                var api = this.api();
+                var totals = (api.ajax.json() || {}).footer_totals || {};
 
-                // Remove the formatting to get integer data for summation
-                var intVal = function(i) {
-                    return typeof i === 'string' ?
-                        i.replace(/[\$,]/g, '') * 1 :
-                        typeof i === 'number' ?
-                        i : 0;
-                };
-
-                total_price = api
-                    .column(9, {
-                        page: 'current'
-                    })
-                    .data()
-                    .reduce(function(a, b) {
-                        return intVal(a) + intVal(b);
-                    }, 0);
-
-                    discount = api
-                    .column(10, {
-                        page: 'current'
-                    })
-                    .data()
-                    .reduce(function(a, b) {
-                        return intVal(a) + intVal(b);
-                    }, 0);
-
-                    total = api
-                    .column(11, {
-                        page: 'current'
-                    })
-                    .data()
-                    .reduce(function(a, b) {
-                        return intVal(a) + intVal(b);
-                    }, 0);
-
-
-                // Update footer
                 $(api.column(8).footer()).html('Total');
-                $(api.column(9).footer()).html(numberWithCommas(total_price));
-                $(api.column(10).footer()).html(numberWithCommas(discount));
-                $(api.column(11).footer()).html(numberWithCommas(total));
-
+                $(api.column(9).footer()).html(numberWithCommas(totals.total_price));
+                $(api.column(10).footer()).html(numberWithCommas(totals.discount));
+                $(api.column(11).footer()).html(numberWithCommas(totals.total));
             }
 
                 });
+                $('#export-excel').on('click', exportAllToExcel);
+                $('#export-orders').on('click', exportOrdersToExcel);
                 $('#search-form').on('click', function(e) {
                 table_order.draw();
                 e.preventDefault();

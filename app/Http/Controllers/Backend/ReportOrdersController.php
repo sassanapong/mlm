@@ -27,7 +27,6 @@ class ReportOrdersController extends Controller
             ->select(
                 'db_orders.*',
                 'db_order_products_list.product_name',
-                'db_order_products_list.product_name',
                 'db_order_products_list.amt',
                 'db_order_products_list.total_pv',
                 'db_order_products_list.total_price',
@@ -66,6 +65,9 @@ class ReportOrdersController extends Controller
             ->when($request->code_order, function ($query) use ($request) {
                 $query->where('db_orders.code_order', $request->code_order);
             })
+            ->when($request->has_shipping, function ($query) {
+                $query->where('db_orders.shipping_price', '>', 0);
+            })
             ->when($request->payment_type === 'payso', function ($query) {
                 $query->where(function ($subQuery) {
                     $subQuery->where('db_orders.payment_gateway', 'payso')
@@ -84,21 +86,33 @@ class ReportOrdersController extends Controller
                 });
             });
 
-        $paymentSummary = (clone $orders)
+        if ($request->export === 'orders') {
+            return $this->exportByOrder($orders);
+        }
+
+        // ยอดตามประเภทชำระคิดจากหัวบิล (รวมค่าส่ง) บิลละครั้ง ให้ตรงกับ Excel รายออเดอร์
+        $paymentSummary = DB::table('db_orders')
+            ->whereIn('id', (clone $orders)->select('db_orders.id'))
             ->select(
                 DB::raw("
                     CASE
-                        WHEN db_orders.payment_gateway = 'payso' OR db_orders.pay_type = 'payso' THEN 'payso'
-                        WHEN db_orders.pay_type = 'e-wallet' OR db_orders.pay_type IS NULL OR db_orders.pay_type = '' THEN 'ewallet'
+                        WHEN payment_gateway = 'payso' OR pay_type = 'payso' THEN 'payso'
+                        WHEN pay_type = 'e-wallet' OR pay_type IS NULL OR pay_type = '' THEN 'ewallet'
                         ELSE 'other'
                     END as payment_key
                 "),
-                DB::raw('COUNT(DISTINCT db_orders.code_order) as order_count'),
-                DB::raw('SUM(db_order_products_list.total_price - (db_order_products_list.total_pv * db_orders.bonus_percent / 100)) as net_total')
+                DB::raw('COUNT(*) as order_count'),
+                DB::raw('SUM(total_price) as net_total')
             )
             ->groupBy('payment_key')
             ->get()
             ->keyBy('payment_key');
+
+        // รวมจาก db_orders โดยตรง เพราะ join สินค้า/ที่อยู่ทำให้ 1 บิลมีหลายแถว
+        $shipping = DB::table('db_orders')
+            ->whereIn('id', (clone $orders)->select('db_orders.id'))
+            ->selectRaw('COUNT(CASE WHEN shipping_price > 0 THEN 1 END) as order_count, SUM(shipping_price) as total')
+            ->first();
 
         // $orders = DB::table('db_orders')
         //     ->select('db_orders.*', 'dataset_order_status.detail', 'dataset_order_status.css_class')
@@ -114,7 +128,20 @@ class ReportOrdersController extends Controller
         //     // ->get();
         // // dd($orders);
 
-        $sQuery = Datatables::of($orders);
+        // ยอดรวมท้ายตารางต้องรวมทุกแถวที่ค้นเจอ ไม่ใช่เฉพาะหน้าที่แสดง
+        $footer = (clone $orders)
+            ->select(
+                DB::raw('SUM(db_order_products_list.total_price) as total_price'),
+                DB::raw('SUM(COALESCE(db_order_products_list.total_pv * db_orders.bonus_percent / 100, 0)) as discount')
+            )
+            ->first();
+
+        // ต้องเรียงลำดับให้คงที่ ไม่งั้นแบ่งหน้าแล้วแถวซ้ำหรือหายได้
+        // ใส่ผ่าน order() เพื่อให้เรียงหลังจากนับจำนวนแถวแล้ว
+        $sQuery = Datatables::of($orders)
+            ->order(function ($query) {
+                $query->orderBy('db_orders.id')->orderBy('db_order_products_list.id');
+            });
         return $sQuery
 
             ->setRowClass('intro-x py-4 h-24 zoom-in')
@@ -206,12 +233,59 @@ class ReportOrdersController extends Controller
                     'net_total' => round((float) optional($paymentSummary->get('payso'))->net_total, 2),
                 ],
                 'other' => [
-                    'label' => 'อื่นๆ',
+                    'label' => 'โอนเงิน',
                     'order_count' => (int) optional($paymentSummary->get('other'))->order_count,
                     'net_total' => round((float) optional($paymentSummary->get('other'))->net_total, 2),
                 ],
             ])
+            ->with('shipping_summary', [
+                'order_count' => (int) $shipping->order_count,
+                'total' => round((float) $shipping->total, 2),
+            ])
+            ->with('footer_totals', [
+                'total_price' => round((float) $footer->total_price, 2),
+                'discount' => round((float) $footer->discount, 2),
+                'total' => round((float) $footer->total_price - (float) $footer->discount, 2),
+            ])
             ->make(true);
+    }
+
+    // ส่งออกบิลละ 1 แถว ใช้ตัวกรองชุดเดียวกับตาราง
+    private function exportByOrder($orders)
+    {
+        $rows = DB::table('db_orders')
+            ->select(
+                'db_orders.created_at',
+                'db_orders.code_order',
+                'db_orders.customers_user_name',
+                'db_orders.pay_type',
+                'db_orders.payment_gateway',
+                'db_orders.sum_price',
+                'db_orders.discount',
+                'db_orders.shipping_price',
+                'db_orders.total_price',
+                'customers.name as c_name',
+                'customers.last_name'
+            )
+            ->leftjoin('customers', 'db_orders.customers_user_name', '=', 'customers.user_name')
+            ->whereIn('db_orders.id', (clone $orders)->select('db_orders.id'))
+            ->orderBy('db_orders.id')
+            ->get()
+            ->map(function ($row) {
+                return [
+                    'date' => date('Y/m/d H:i:s', strtotime($row->created_at)),
+                    'code_order' => $row->code_order,
+                    'user_name' => $row->customers_user_name,
+                    'name' => trim($row->c_name . ' ' . $row->last_name),
+                    'payment_type' => $this->paymentTypeLabel($row),
+                    'sum_price' => (float) $row->sum_price,
+                    'discount' => (float) $row->discount,
+                    'shipping_price' => (float) $row->shipping_price,
+                    'total_price' => (float) $row->total_price,
+                ];
+            });
+
+        return response()->json(['data' => $rows]);
     }
 
     private function paymentTypeLabel($row)
@@ -224,6 +298,6 @@ class ReportOrdersController extends Controller
             return 'หักเงิน eWallet';
         }
 
-        return $row->pay_type;
+        return $row->pay_type == 'transfer' ? 'โอนเงิน' : $row->pay_type;
     }
 }
